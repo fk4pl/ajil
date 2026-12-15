@@ -1,0 +1,428 @@
+// Ajil database schema.
+//
+// Hard rules (see CLAUDE.md):
+// - All money amounts are Int, in kuruş (minor units). Never Float or Decimal.
+// - LedgerEntry is append-only (a database trigger blocks UPDATE and DELETE).
+// - Balances are derived: SUM(LedgerEntry.amount). There is no balance column.
+// - Invoice status is derived, not stored.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Users and workshops
+// ---------------------------------------------------------------------------
+
+enum Role {
+  SUPPLIER_ADMIN
+  SUPPLIER_STAFF
+  WORKSHOP
+}
+
+enum WorkshopStatus {
+  ACTIVE
+  ON_HOLD
+  BLOCKED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  workshopId   String? // set only for WORKSHOP users
+  createdAt    DateTime @default(now())
+
+  workshop Workshop? @relation(fields: [workshopId], references: [id])
+
+  ordersCreated      Order[]             @relation("OrderCreatedBy")
+  ordersDecided      Order[]             @relation("OrderDecidedBy")
+  deliveries         Delivery[]
+  invoicesCreated    Invoice[]
+  paymentsRecorded   Payment[]
+  returnsRequested   Return[]            @relation("ReturnRequestedBy")
+  returnsDecided     Return[]            @relation("ReturnDecidedBy")
+  returnsReceived    Return[]            @relation("ReturnReceivedBy")
+  ledgerEntries      LedgerEntry[]
+  creditLimitChanges CreditLimitChange[]
+  creditPolicies     CreditPolicy[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  productsCreated    Product[]
+
+  @@index([workshopId])
+}
+
+model Workshop {
+  id        String         @id @default(uuid())
+  name      String
+  taxNumber String         @unique
+  phone     String
+  address   String
+  status    WorkshopStatus @default(ACTIVE)
+  createdAt DateTime       @default(now())
+
+  users              User[]
+  creditAccount      CreditAccount?
+  creditLimitChanges CreditLimitChange[]
+  orders             Order[]
+  invoices           Invoice[]
+  payments           Payment[]
+  returns            Return[]
+  ledgerEntries      LedgerEntry[]
+}
+
+// ---------------------------------------------------------------------------
+// Credit
+// ---------------------------------------------------------------------------
+
+/// One row per workshop. Locked with SELECT ... FOR UPDATE during order approval.
+model CreditAccount {
+  id              String   @id @default(uuid())
+  workshopId      String   @unique
+  creditLimit     Int // kuruş
+  paymentTermDays Int
+  updatedAt       DateTime @updatedAt
+
+  workshop Workshop @relation(fields: [workshopId], references: [id])
+}
+
+/// History of limit changes (rows are only ever added).
+model CreditLimitChange {
+  id          String   @id @default(uuid())
+  workshopId  String
+  oldLimit    Int // kuruş
+  newLimit    Int // kuruş
+  reason      String
+  changedById String
+  changedAt   DateTime @default(now())
+
+  workshop  Workshop @relation(fields: [workshopId], references: [id])
+  changedBy User     @relation(fields: [changedById], references: [id])
+
+  @@index([workshopId, changedAt])
+}
+
+/// Versioned credit policy. A change creates a new version; the active policy
+/// is the highest version whose effectiveFrom is not in the future.
+model CreditPolicy {
+  id                       String   @id @default(uuid())
+  version                  Int      @unique
+  effectiveFrom            DateTime
+  defaultPaymentTermDays   Int
+  maxOverdueDaysBeforeHold Int
+  dueSoonReminderDays      Int
+  createdById              String
+  createdAt                DateTime @default(now())
+
+  createdBy User @relation(fields: [createdById], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue and orders
+// ---------------------------------------------------------------------------
+
+model Product {
+  id            String   @id @default(uuid())
+  sku           String   @unique
+  name          String
+  brand         String
+  compatibility String // e.g. "Renault Clio IV 2013-2019"
+  unitPrice     Int // kuruş
+  active        Boolean  @default(true)
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  createdBy    User?         @relation(fields: [createdById], references: [id])
+  orderLines   OrderLine[]
+  invoiceLines InvoiceLine[]
+}
+
+enum OrderStatus {
+  PENDING_APPROVAL
+  APPROVED
+  DELIVERED
+  REJECTED
+  CANCELLED
+}
+
+model Order {
+  id                  String      @id @default(uuid())
+  workshopId          String
+  status              OrderStatus @default(PENDING_APPROVAL)
+  totalAmount         Int // kuruş
+  createdById         String
+  createdAt           DateTime    @default(now())
+  decidedById         String?
+  decidedAt           DateTime?
+  rejectionReason     String?
+  cancelledAt         DateTime?
+  /// Values at decision time: limit, exposure, available, rule results.
+  creditCheckSnapshot Json?
+  policyVersion       Int?
+
+  workshop  Workshop    @relation(fields: [workshopId], references: [id])
+  createdBy User        @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  decidedBy User?       @relation("OrderDecidedBy", fields: [decidedById], references: [id])
+  lines     OrderLine[]
+  delivery  Delivery?
+  invoice   Invoice?
+
+  @@index([workshopId, status])
+}
+
+model OrderLine {
+  id        String @id @default(uuid())
+  orderId   String
+  productId String
+  quantity  Int
+  unitPrice Int // kuruş, price at order time
+  lineTotal Int // kuruş
+
+  order   Order   @relation(fields: [orderId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
+
+model Delivery {
+  id            String   @id @default(uuid())
+  orderId       String   @unique
+  deliveredAt   DateTime
+  deliveredById String
+  note          String?
+  createdAt     DateTime @default(now())
+
+  order       Order @relation(fields: [orderId], references: [id])
+  deliveredBy User  @relation(fields: [deliveredById], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// Invoicing
+// ---------------------------------------------------------------------------
+
+/// Status (OPEN, PARTIALLY_PAID, PAID, OVERDUE) is derived, not stored:
+/// open amount = amount - payment allocations - return credits.
+model Invoice {
+  id          String   @id @default(uuid())
+  number      String   @unique
+  orderId     String   @unique
+  workshopId  String
+  issueDate   DateTime
+  dueDate     DateTime
+  amount      Int // kuruş
+  createdById String
+  createdAt   DateTime @default(now())
+
+  order         Order               @relation(fields: [orderId], references: [id])
+  workshop      Workshop            @relation(fields: [workshopId], references: [id])
+  createdBy     User                @relation(fields: [createdById], references: [id])
+  lines         InvoiceLine[]
+  allocations   PaymentAllocation[]
+  returns       Return[]
+  notifications Notification[]
+
+  @@index([workshopId, dueDate])
+}
+
+model InvoiceLine {
+  id        String @id @default(uuid())
+  invoiceId String
+  productId String
+  quantity  Int
+  unitPrice Int // kuruş
+  lineTotal Int // kuruş
+
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id])
+  product     Product      @relation(fields: [productId], references: [id])
+  returnLines ReturnLine[]
+
+  @@index([invoiceId])
+}
+
+// ---------------------------------------------------------------------------
+// Payments
+// ---------------------------------------------------------------------------
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CHEQUE
+  CREDIT_CARD
+}
+
+model Payment {
+  id           String        @id @default(uuid())
+  workshopId   String
+  amount       Int // kuruş, always positive
+  method       PaymentMethod
+  reference    String?
+  receivedAt   DateTime
+  recordedById String
+  createdAt    DateTime      @default(now())
+
+  workshop    Workshop            @relation(fields: [workshopId], references: [id])
+  recordedBy  User                @relation(fields: [recordedById], references: [id])
+  allocations PaymentAllocation[]
+
+  @@index([workshopId])
+}
+
+/// How much of a payment went to which invoice (FIFO allocation).
+/// The unallocated remainder of a payment is the workshop's advance.
+model PaymentAllocation {
+  id        String   @id @default(uuid())
+  paymentId String
+  invoiceId String
+  amount    Int // kuruş
+  createdAt DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId])
+  @@index([paymentId])
+}
+
+// ---------------------------------------------------------------------------
+// Returns
+// ---------------------------------------------------------------------------
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  RECEIVED
+}
+
+model Return {
+  id              String       @id @default(uuid())
+  invoiceId       String
+  workshopId      String
+  status          ReturnStatus @default(REQUESTED)
+  reason          String
+  requestedById   String
+  createdAt       DateTime     @default(now())
+  decidedById     String?
+  decidedAt       DateTime?
+  rejectionReason String?
+  receivedById    String?
+  receivedAt      DateTime?
+
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id])
+  workshop    Workshop     @relation(fields: [workshopId], references: [id])
+  requestedBy User         @relation("ReturnRequestedBy", fields: [requestedById], references: [id])
+  decidedBy   User?        @relation("ReturnDecidedBy", fields: [decidedById], references: [id])
+  receivedBy  User?        @relation("ReturnReceivedBy", fields: [receivedById], references: [id])
+  lines       ReturnLine[]
+
+  @@index([invoiceId])
+  @@index([workshopId])
+}
+
+model ReturnLine {
+  id            String @id @default(uuid())
+  returnId      String
+  invoiceLineId String
+  quantity      Int
+  amount        Int // kuruş
+
+  return      Return      @relation(fields: [returnId], references: [id])
+  invoiceLine InvoiceLine @relation(fields: [invoiceLineId], references: [id])
+
+  @@index([invoiceLineId])
+}
+
+// ---------------------------------------------------------------------------
+// Ledger (append-only)
+// ---------------------------------------------------------------------------
+
+enum LedgerEntryType {
+  INVOICE // debit, amount > 0
+  PAYMENT // credit, amount < 0
+  RETURN_CREDIT // credit, amount < 0
+  REVERSAL // opposite sign of the reversed entry
+}
+
+enum LedgerReferenceType {
+  INVOICE
+  PAYMENT
+  RETURN
+  LEDGER_ENTRY
+}
+
+/// Append-only. UPDATE and DELETE are blocked by a database trigger.
+/// Create entries only through LedgerEntryFactory.
+model LedgerEntry {
+  id              String              @id @default(uuid())
+  workshopId      String
+  type            LedgerEntryType
+  amount          Int // signed kuruş: debit +, credit -
+  referenceType   LedgerReferenceType
+  referenceId     String
+  reversesEntryId String?             @unique // an entry can be reversed only once
+  description     String
+  createdById     String
+  createdAt       DateTime            @default(now())
+
+  workshop      Workshop     @relation(fields: [workshopId], references: [id])
+  createdBy     User         @relation(fields: [createdById], references: [id])
+  reversesEntry LedgerEntry? @relation("Reversal", fields: [reversesEntryId], references: [id])
+  reversedBy    LedgerEntry? @relation("Reversal")
+
+  @@index([workshopId, createdAt])
+  @@index([referenceType, referenceId])
+}
+
+// ---------------------------------------------------------------------------
+// Notifications and audit
+// ---------------------------------------------------------------------------
+
+enum NotificationType {
+  INVOICE_DUE_SOON
+  INVOICE_OVERDUE
+  ORDER_APPROVED
+  ORDER_REJECTED
+  INVOICE_ISSUED
+  PAYMENT_RECORDED
+  RETURN_UPDATED
+}
+
+model Notification {
+  id               String           @id @default(uuid())
+  userId           String
+  type             NotificationType
+  message          String
+  relatedInvoiceId String?
+  /// Optional key that prevents duplicates, e.g. "INVOICE_OVERDUE:<invoiceId>:2026-01-31".
+  dedupKey         String?          @unique
+  readAt           DateTime?
+  createdAt        DateTime         @default(now())
+
+  user           User     @relation(fields: [userId], references: [id])
+  relatedInvoice Invoice? @relation(fields: [relatedInvoiceId], references: [id])
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String? // null for system jobs
+  action     String // e.g. "ORDER_APPROVED"
+  entityType String // e.g. "Order"
+  entityId   String
+  data       Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+}
