@@ -21,5 +21,14 @@
     "test:e2e": "npm run test:e2e -w apps/api",
     "test:report": "npm run test:report -w apps/api"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  },
+  "allowScripts": {
+    "prisma@6.19.3": true,
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "bcrypt": false,
+    "@parcel/watcher": false
+  }
 }
