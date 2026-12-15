@@ -1,0 +1,23 @@
+# Development database for Ajil.
+# Creates two databases: "ajil" (development) and "ajil_test" (integration tests).
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ajil-db
+    environment:
+      POSTGRES_USER: ajil
+      POSTGRES_PASSWORD: ajil
+      POSTGRES_DB: ajil
+    ports:
+      - '5432:5432'
+    volumes:
+      - ajil-db-data:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ajil -d ajil']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ajil-db-data:
