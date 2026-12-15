@@ -1,0 +1,8 @@
+@startuml state-order
+title Ajil – Order lifecycle (Phase 1)
+' [TO BE COMPLETED BY MODULE OWNER]
+note as N
+  This diagram is drawn by the module owner
+  during their phase.
+end note
+@enduml

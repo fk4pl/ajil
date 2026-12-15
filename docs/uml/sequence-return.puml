@@ -1,0 +1,8 @@
+@startuml sequence-return
+title Ajil – Return request, approval and receipt (Phase 4)
+' [TO BE COMPLETED BY MODULE OWNER]
+note as N
+  This diagram is drawn by the module owner
+  during their phase.
+end note
+@enduml
