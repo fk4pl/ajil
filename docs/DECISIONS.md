@@ -77,3 +77,13 @@ New decisions are added at the end of the relevant section.
 | `@tailwindcss/vite` | Official Tailwind CSS v4 plugin for Vite. |
 
 All other libraries are the ones listed in the technology section of the project guide.
+
+### D-14: Jest runs with `--experimental-vm-modules`
+- **What:** The API is compiled as CommonJS (`module: nodenext` in `apps/api/tsconfig.json`), and the test scripts start Jest with `node --experimental-vm-modules`.
+- **Why:** NestJS 12 is published as ES modules. Node.js 22+ can `require()` ES modules, but Jest needs this flag to do the same. This is the setup of the official NestJS 12 starter project, so it stays close to the documentation.
+- **Alternative:** Converting the whole API to native ESM (`"type": "module"`, `.js` extensions in every import): more changes and harder Jest configuration.
+
+### D-15: Only Prisma may run install scripts
+- **What:** The root `package.json` has an `allowScripts` list: the Prisma packages may run their install scripts (they download the query engine); `bcrypt` and `@parcel/watcher` may not.
+- **Why:** npm 11+ blocks dependency install scripts by default, because they are a common supply-chain attack vector. `bcrypt` ships prebuilt binaries and works without its script; Prisma needs its engine.
+- **Alternative:** Allowing all install scripts (simpler, but less safe).
