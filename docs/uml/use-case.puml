@@ -1,0 +1,67 @@
+@startuml use-case
+title Ajil – Use-case diagram
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Workshop user" as Workshop
+actor "Supplier staff" as Staff
+actor "Supplier admin" as Admin
+actor "Scheduler\n(daily job)" as Scheduler
+Admin --|> Staff
+
+rectangle Ajil {
+  usecase "Log in / log out" as UC_Login
+  usecase "Browse and search catalogue" as UC_Catalog
+  usecase "Place order on credit\n(with available-credit preview)" as UC_Order
+  usecase "Cancel pending order" as UC_Cancel
+  usecase "View own orders" as UC_MyOrders
+  usecase "View own invoices" as UC_MyInvoices
+  usecase "View account statement" as UC_Statement
+  usecase "Request return" as UC_ReturnReq
+  usecase "View notifications" as UC_Notif
+
+  usecase "Approve / reject order\n(credit check)" as UC_Approve
+  usecase "Record delivery" as UC_Deliver
+  usecase "Issue invoice" as UC_Invoice
+  usecase "Record payment" as UC_Payment
+  usecase "Allocate payment (FIFO)" as UC_Allocate
+  usecase "Approve / reject / receive return" as UC_Return
+  usecase "View dashboard" as UC_Dashboard
+  usecase "Manage products" as UC_Products
+
+  usecase "Change credit limit" as UC_Limit
+  usecase "Change credit policy" as UC_Policy
+  usecase "Manage users" as UC_Users
+  usecase "Run reminder job manually" as UC_RunJob
+
+  usecase "Create due-soon / overdue reminders" as UC_Remind
+}
+
+Workshop --> UC_Login
+Workshop --> UC_Catalog
+Workshop --> UC_Order
+Workshop --> UC_Cancel
+Workshop --> UC_MyOrders
+Workshop --> UC_MyInvoices
+Workshop --> UC_Statement
+Workshop --> UC_ReturnReq
+Workshop --> UC_Notif
+
+Staff --> UC_Login
+Staff --> UC_Approve
+Staff --> UC_Deliver
+Staff --> UC_Payment
+Staff --> UC_Return
+Staff --> UC_Dashboard
+Staff --> UC_Products
+
+Admin --> UC_Limit
+Admin --> UC_Policy
+Admin --> UC_Users
+Admin --> UC_RunJob
+
+Scheduler --> UC_Remind
+UC_RunJob ..> UC_Remind : <<include>>
+UC_Deliver ..> UC_Invoice : <<include>>
+UC_Payment ..> UC_Allocate : <<include>>
+@enduml
