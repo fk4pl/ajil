@@ -18,7 +18,7 @@ import * as path from 'path';
 const API_DIR = path.join(__dirname, '..');
 const REPORT_FILE = path.join(API_DIR, '..', '..', 'docs', 'TEST_REPORT.md');
 const RESULTS_DIR = path.join(API_DIR, 'coverage');
-const JEST_BIN = require.resolve('jest/bin/jest.js');
+const JEST_BIN = path.join(path.dirname(require.resolve('jest/package.json')), 'bin', 'jest.js');
 
 interface JestAssertion {
   ancestorTitles: string[];
@@ -64,7 +64,7 @@ function runJest(label: string, idPrefix: string, type: string, args: string[], 
   fs.rmSync(outputFile, { force: true });
 
   const jestArgs = [...args, '--coverage', '--json', `--outputFile=${outputFile}`];
-  const command = `jest ${args.join(' ')} --coverage`;
+  const command = ['jest', ...args, '--coverage'].join(' ');
   console.log(`\n> ${command}\n`);
   // NestJS 12 is published as ES modules; this flag lets Jest load them (as in the NestJS starter).
   spawnSync(process.execPath, ['--experimental-vm-modules', JEST_BIN, ...jestArgs], {
