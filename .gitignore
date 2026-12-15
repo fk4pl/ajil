@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.test
+*.log
+.DS_Store
+.vite/
+apps/api/test-results.json
