@@ -1,3 +1,4 @@
+import { DomainError } from '../../shared/domain/domain-error';
 import { Money } from '../../shared/domain/money';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -36,6 +37,17 @@ export class Invoice {
 
   static from(data: InvoiceData): Invoice {
     return new Invoice(data);
+  }
+
+  /**
+   * dueDate = issue (delivery) date + payment term. Calculated once, when the
+   * invoice is issued; later term or policy changes do not move it.
+   */
+  static dueDateFor(issueDate: Date, paymentTermDays: number): Date {
+    if (!Number.isSafeInteger(paymentTermDays) || paymentTermDays < 0) {
+      throw new DomainError('INVALID_PAYMENT_TERM', 'The payment term must be 0 or more days.');
+    }
+    return new Date(issueDate.getTime() + paymentTermDays * MS_PER_DAY);
   }
 
   get id(): string {

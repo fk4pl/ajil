@@ -1,3 +1,4 @@
+import { DomainError } from '../../shared/domain/domain-error';
 import { Invoice, InvoiceStatus, type InvoiceData } from './invoice';
 
 const now = new Date('2026-12-16T12:00:00Z');
@@ -76,6 +77,17 @@ describe('Invoice (derived open amount and status)', () => {
     it('has zero overdue days while it is not overdue', () => {
       expect(invoice(10_000, 2).overdueDays(now)).toBe(0);
       expect(invoice(10_000, -2, [10_000]).overdueDays(now)).toBe(0);
+    });
+  });
+
+  describe('due date', () => {
+    it('is the issue date plus the payment term', () => {
+      const issued = new Date('2026-12-01T09:30:00Z');
+      expect(Invoice.dueDateFor(issued, 30)).toEqual(new Date('2026-12-31T09:30:00Z'));
+    });
+
+    it('refuses a negative payment term', () => {
+      expect(() => Invoice.dueDateFor(now, -1)).toThrow(DomainError);
     });
   });
 });
