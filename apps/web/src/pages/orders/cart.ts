@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The cart lives in the browser (localStorage) until the order is placed.
+ * The cart lives in the browser (localStorage, one entry per user) until the
+ * order is placed; it is emptied on logout.
  * Prices here are only for display: the server takes the current catalogue
  * price when the order is created.
  */
@@ -13,23 +14,40 @@ export interface CartItem {
   quantity: number;
 }
 
-const STORAGE_KEY = 'ajil_cart';
+/** Each user has their own cart, so a shared browser never mixes carts. */
+const storageKey = (userId: string) => `ajil_cart:${userId}`;
 const listeners = new Set<() => void>();
-let items: CartItem[] = load();
+let ownerId: string | null = null;
+let items: CartItem[] = [];
 
-function load(): CartItem[] {
+function load(userId: string): CartItem[] {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(storageKey(userId));
     return saved ? (JSON.parse(saved) as CartItem[]) : [];
   } catch {
     return [];
   }
 }
 
+function notify(): void {
+  listeners.forEach((listener) => listener());
+}
+
 function save(next: CartItem[]): void {
   items = next;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  listeners.forEach((listener) => listener());
+  if (ownerId) localStorage.setItem(storageKey(ownerId), JSON.stringify(next));
+  notify();
+}
+
+/**
+ * Switches the cart to the logged-in user (null after logout). Called by
+ * AuthProvider whenever the current user changes.
+ */
+export function setCartOwner(userId: string | null): void {
+  if (userId === ownerId) return;
+  ownerId = userId;
+  items = userId ? load(userId) : [];
+  notify();
 }
 
 function subscribe(listener: () => void): () => void {
@@ -52,8 +70,11 @@ export const cart = {
   remove(productId: string): void {
     save(items.filter((i) => i.productId !== productId));
   },
+  /** Empties the cart of the current user and removes it from localStorage. */
   clear(): void {
-    save([]);
+    if (ownerId) localStorage.removeItem(storageKey(ownerId));
+    items = [];
+    notify();
   },
 };
 
