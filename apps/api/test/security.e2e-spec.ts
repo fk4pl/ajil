@@ -49,7 +49,7 @@ describe('Security and validation (integration)', () => {
 
     it('allows supplier staff to call a supplier-only endpoint', async () => {
       await request(app.getHttpServer())
-        .get('/api/payments/status')
+        .get('/api/payments/workshops')
         .set('Cookie', staffCookie)
         .expect(200);
     });
