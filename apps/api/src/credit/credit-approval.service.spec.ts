@@ -1,5 +1,8 @@
 import { WorkshopStatus, type CreditPolicy } from '@prisma/client';
-import type { InvoiceRepository, InvoiceWithDetails } from '../invoicing/repositories/invoice.repository';
+import type {
+  InvoiceRepository,
+  InvoiceWithDetails,
+} from '../invoicing/repositories/invoice.repository';
 import type { LedgerEntryRepository } from '../ledger/repositories/ledger-entry.repository';
 import { Money } from '../shared/domain/money';
 import type { TransactionClient } from '../shared/persistence/transaction-runner';
@@ -181,7 +184,9 @@ describe('CreditApprovalService', () => {
 
   it('fails clearly when the workshop has no credit account', async () => {
     accounts.account = null;
-    await expect(service().check(input(1))).rejects.toMatchObject({ code: 'CREDIT_ACCOUNT_NOT_FOUND' });
+    await expect(service().check(input(1))).rejects.toMatchObject({
+      code: 'CREDIT_ACCOUNT_NOT_FOUND',
+    });
     await expect(service().lockAccount('w1', tx)).rejects.toMatchObject({
       code: 'CREDIT_ACCOUNT_NOT_FOUND',
     });

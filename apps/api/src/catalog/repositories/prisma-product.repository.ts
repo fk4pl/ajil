@@ -2,12 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma, Product } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TransactionClient } from '../../shared/persistence/transaction-runner';
-import {
-  NewProduct,
-  ProductChanges,
-  ProductRepository,
-  ProductSearch,
-} from './product.repository';
+import { NewProduct, ProductChanges, ProductRepository, ProductSearch } from './product.repository';
 
 @Injectable()
 export class PrismaProductRepository implements ProductRepository {
@@ -19,7 +14,12 @@ export class PrismaProductRepository implements ProductRepository {
     if (filter.brand) where.brand = { equals: filter.brand, mode: 'insensitive' };
     if (filter.text) {
       const contains = { contains: filter.text, mode: 'insensitive' as const };
-      where.OR = [{ name: contains }, { sku: contains }, { brand: contains }, { compatibility: contains }];
+      where.OR = [
+        { name: contains },
+        { sku: contains },
+        { brand: contains },
+        { compatibility: contains },
+      ];
     }
     return this.prisma.product.findMany({ where, orderBy: [{ brand: 'asc' }, { name: 'asc' }] });
   }
