@@ -4,6 +4,8 @@ services:
   db:
     image: postgres:16-alpine
     container_name: ajil-db
+    # Start again after a reboot or Docker restart, unless stopped by hand.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ajil
       POSTGRES_PASSWORD: ajil

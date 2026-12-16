@@ -1,6 +1,7 @@
-import { createContext, ReactNode, useContext } from 'react';
+import { createContext, ReactNode, useContext, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../api/client';
+import { cart, setCartOwner } from '../pages/orders/cart';
 import { AuthUser } from './types';
 
 interface AuthState {
@@ -26,6 +27,10 @@ async function fetchMe(): Promise<AuthUser | null> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ME_KEY, queryFn: fetchMe });
+  const userId = me.data?.id ?? null;
+
+  // Each user sees only their own cart.
+  useEffect(() => setCartOwner(userId), [userId]);
 
   const loginMutation = useMutation({
     mutationFn: (input: { email: string; password: string }) =>
@@ -36,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logoutMutation = useMutation({
     mutationFn: () => api.post<void>('/auth/logout'),
     onSuccess: () => {
+      cart.clear(); // the next person on this browser starts with an empty cart
       queryClient.clear();
       queryClient.setQueryData(ME_KEY, null);
     },
