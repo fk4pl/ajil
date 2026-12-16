@@ -5,7 +5,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import type { CreditPreview } from '../credit/credit-approval.service';
 import type { CreditCheckSnapshot } from '../credit/domain/credit-check-result';
-import { OrderQueryDto, PlaceOrderDto, RejectOrderDto } from './dto/order.dto';
+import { DeliverOrderDto, OrderQueryDto, PlaceOrderDto, RejectOrderDto } from './dto/order.dto';
 import type { OrderView } from './order-view';
 import { OrderService } from './order.service';
 
@@ -74,5 +74,17 @@ export class OrdersController {
     @Body() dto: RejectOrderDto,
   ): Promise<OrderView> {
     return this.orders.reject(user, id, dto.reason);
+  }
+
+  /** Records the delivery; the invoice and its ledger entry are created automatically. */
+  @Roles(...SUPPLIER)
+  @Post(':id/deliver')
+  @HttpCode(200)
+  deliver(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DeliverOrderDto,
+  ): Promise<OrderView> {
+    return this.orders.deliver(user, id, dto);
   }
 }

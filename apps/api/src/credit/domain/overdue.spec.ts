@@ -1,6 +1,6 @@
 import { ReturnStatus } from '@prisma/client';
 import type { InvoiceWithDetails } from '../../invoicing/repositories/invoice.repository';
-import { oldestOverdueDays, openAmountOf } from './overdue';
+import { oldestOverdueDays } from './overdue';
 
 const today = new Date('2026-12-16T12:00:00Z');
 const daysAgo = (days: number) => new Date(today.getTime() - days * 24 * 60 * 60 * 1000);
@@ -53,22 +53,7 @@ function invoice(
   };
 }
 
-describe('Invoice open amount and overdue days (credit check input)', () => {
-  it('subtracts payment allocations and received return credits from the amount', () => {
-    const inv = invoice(
-      10_000,
-      today,
-      [3_000],
-      [{ status: ReturnStatus.RECEIVED, amounts: [1_500] }],
-    );
-    expect(openAmountOf(inv).toKurus()).toBe(5_500);
-  });
-
-  it('ignores returns that are not RECEIVED yet', () => {
-    const inv = invoice(10_000, today, [], [{ status: ReturnStatus.APPROVED, amounts: [1_500] }]);
-    expect(openAmountOf(inv).toKurus()).toBe(10_000);
-  });
-
+describe('Oldest overdue days (credit check input)', () => {
   it('returns the days of the oldest overdue open invoice', () => {
     const invoices = [invoice(1_000, daysAgo(5)), invoice(1_000, daysAgo(30), [200])];
     expect(oldestOverdueDays(invoices, today)).toBe(30);
