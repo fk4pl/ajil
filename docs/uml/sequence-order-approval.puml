@@ -52,7 +52,7 @@ TX -> AL : record(ORDER_APPROVED / ORDER_REJECTED, tx)
 TX -> DB : COMMIT (row lock released)
 deactivate TX
 S -> EV : emit(order.approved / order.rejected)
-note right of EV : Listeners (notifications, ...)\nare added in later phases
+EV -> EV : DomainEventNotificationListener\nnotifies the workshop users (Phase 2)
 S --> C : OrderView
 C --> Staff : 200 { status, rejectionReason, creditCheckSnapshot, ... }
 @enduml

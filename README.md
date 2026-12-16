@@ -25,7 +25,9 @@ Ajil does not lend money or move money; the supplier extends the credit and Ajil
 
 - Node.js 22 or newer, npm 10 or newer
 - Docker with Docker Compose (for PostgreSQL 16)
-- Optional: PlantUML, to regenerate the diagrams
+- Optional: PlantUML, to regenerate the diagrams:
+  `PLANTUML_LIMIT_SIZE=16384 plantuml -tpng docs/uml/*.puml` (the limit stops the wide class
+  diagram from being cut off at 4096 px)
 
 ## Installation
 

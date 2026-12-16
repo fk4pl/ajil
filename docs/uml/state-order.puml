@@ -1,5 +1,5 @@
 @startuml state-order
-title Ajil – Order lifecycle (State pattern, Phase 1)
+title Ajil – Order lifecycle (State pattern, Phases 1–2)
 ' Each state is a class in apps/api/src/orders/domain/states/.
 ' Any transition not drawn here throws IllegalOrderTransitionError (HTTP 409).
 
@@ -10,7 +10,7 @@ PENDING_APPROVAL --> REJECTED : approve\n[a credit rule fails]\n/ reason = first
 PENDING_APPROVAL --> REJECTED : reject (supplier)\n/ reason entered by staff
 PENDING_APPROVAL --> CANCELLED : cancel (workshop)
 
-APPROVED --> DELIVERED : record delivery (Phase 2)\n/ invoice + INVOICE ledger entry
+APPROVED --> DELIVERED : deliver (supplier)\n[deliveredAt not in the future,\nnot before approval]\n/ Delivery + Invoice +\nINVOICE ledger entry (+amount)
 
 DELIVERED --> [*]
 REJECTED --> [*]
@@ -18,7 +18,7 @@ CANCELLED --> [*]
 
 state PENDING_APPROVAL : PendingApprovalState
 state APPROVED : ApprovedState\ncounts in credit exposure
-state DELIVERED : DeliveredState (final)
+state DELIVERED : DeliveredState (final)\ncorrections only via returns
 state REJECTED : RejectedState (final)\ncredit snapshot + reason stored
 state CANCELLED : CancelledState (final)
 
