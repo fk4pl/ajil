@@ -1,7 +1,7 @@
 @startuml class
 title Ajil – Class diagram (domain and pattern classes)
-' Phase 0 classes. Module owners add their classes (order states, credit rules,
-' allocation strategy, LedgerEntryFactory) in their phase.
+' Phase 0 and Phase 1 classes. Module owners add their classes (allocation
+' strategy, LedgerEntryFactory, ...) in their phase.
 skinparam classAttributeIconSize 0
 hide empty members
 
@@ -124,5 +124,103 @@ package "auth" {
   PasswordHasher <|.. BcryptPasswordHasher
   AuthService --> UserRepository : <<inject USER_REPOSITORY>>
   AuthService --> PasswordHasher : <<inject PASSWORD_HASHER>>
+}
+
+package "credit (Strategy)" {
+  interface CreditRule <<strategy>> {
+    + name: string
+    + evaluate(context: CreditCheckContext): RuleResult
+  }
+  class CreditCheckContext <<interface>> {
+    + workshopStatus
+    + creditLimit: Money
+    + exposure: Money
+    + orderTotal: Money
+    + oldestOverdueDays: number
+    + maxOverdueDaysBeforeHold: number
+  }
+  class RuleResult <<interface>> {
+    + rule: string
+    + passed: boolean
+    + message: string
+  }
+  class AccountStatusRule
+  class OverdueInvoiceRule
+  class CreditLimitRule
+  class CreditCheckResult {
+    + approved: boolean
+    + rejectionReason: string | null
+    + policyVersion: number
+    + toSnapshot(): CreditCheckSnapshot
+  }
+  class CreditApprovalService {
+    - rules: CreditRule[]
+    + lockAccount(workshopId, tx)
+    + check(input, tx?): CreditCheckResult
+    + preview(workshopId, approvedNotDelivered)
+  }
+  CreditRule <|.. AccountStatusRule
+  CreditRule <|.. OverdueInvoiceRule
+  CreditRule <|.. CreditLimitRule
+  CreditRule ..> CreditCheckContext
+  CreditRule ..> RuleResult
+  CreditApprovalService o--> "1..*" CreditRule : <<inject CREDIT_RULES>>
+  CreditApprovalService ..> CreditCheckResult : creates
+  CreditApprovalService --> CreditAccountRepository
+  CreditApprovalService --> CreditPolicyRepository
+  CreditApprovalService --> LedgerEntryRepository
+  CreditApprovalService --> InvoiceRepository
+}
+
+package "orders (State)" {
+  abstract class OrderState <<state>> {
+    + {abstract} status: OrderStatus
+    + approve(): OrderState
+    + reject(): OrderState
+    + cancel(): OrderState
+    + deliver(): OrderState
+    + isFinal(): boolean
+  }
+  class PendingApprovalState
+  class ApprovedState
+  class DeliveredState
+  class RejectedState
+  class CancelledState
+  class IllegalOrderTransitionError
+  class Order <<aggregate>> {
+    - state: OrderState
+    + id, workshopId, lines
+    + status: OrderStatus
+    + totalAmount: Money
+    + {static} place(input): Order
+    + {static} restore(data): Order
+    + approve(decision)
+    + reject(reason, decision)
+    + cancel(at)
+    + markDelivered()
+  }
+  class OrderService {
+    + place(user, dto)
+    + approve(user, id)
+    + reject(user, id, reason)
+    + cancel(user, id)
+    + creditPreview(user)
+  }
+  OrderState <|-- PendingApprovalState
+  OrderState <|-- ApprovedState
+  OrderState <|-- DeliveredState
+  OrderState <|-- RejectedState
+  OrderState <|-- CancelledState
+  OrderState ..> IllegalOrderTransitionError : throws
+  IllegalOrderTransitionError --|> DomainError
+  Order *--> "1" OrderState : current state
+  Order ..> Money
+  OrderService ..> Order
+  OrderService --> OrderRepository : <<inject ORDER_REPOSITORY>>
+  OrderService --> ProductRepository : <<inject PRODUCT_REPOSITORY>>
+  OrderService --> CreditApprovalService
+  OrderService --> TransactionRunner
+  OrderService ..> OrderApprovedEvent : publishes
+  OrderService ..> OrderRejectedEvent : publishes
 }
 @enduml
