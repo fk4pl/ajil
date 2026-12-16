@@ -1,0 +1,34 @@
+import { Injectable } from '@nestjs/common';
+import type { LedgerEntry } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { TransactionClient } from '../../shared/persistence/transaction-runner';
+import { LedgerEntryRepository, NewLedgerEntry } from './ledger-entry.repository';
+
+/**
+ * Added in Phase 1 because the credit check needs the ledger balance.
+ * Phase 2 (ledger owner) builds the rest of the module on top of it.
+ */
+@Injectable()
+export class PrismaLedgerEntryRepository implements LedgerEntryRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  append(entry: NewLedgerEntry, tx?: TransactionClient): Promise<LedgerEntry> {
+    return (tx ?? this.prisma).ledgerEntry.create({ data: entry });
+  }
+
+  /** Balance = SUM(amount); debits are positive, credits negative. */
+  async balanceOf(workshopId: string, tx?: TransactionClient): Promise<number> {
+    const result = await (tx ?? this.prisma).ledgerEntry.aggregate({
+      where: { workshopId },
+      _sum: { amount: true },
+    });
+    return result._sum.amount ?? 0;
+  }
+
+  findByWorkshop(workshopId: string): Promise<LedgerEntry[]> {
+    return this.prisma.ledgerEntry.findMany({
+      where: { workshopId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+}
