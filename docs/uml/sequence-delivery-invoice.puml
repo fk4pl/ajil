@@ -1,0 +1,70 @@
+@startuml sequence-delivery-invoice
+title Ajil – Delivery → invoice → ledger entry (Phase 2)
+autonumber
+actor "Supplier staff" as Staff
+participant "OrdersController" as C
+participant "OrderService" as S
+participant "TransactionRunner" as TX
+participant "CreditApprovalService" as CA
+participant "OrderRepository" as OR
+participant "Order\n(State)" as O
+participant "InvoicingService" as IS
+participant "DeliveryRepository" as DR
+participant "InvoiceRepository" as IR
+participant "LedgerEntryFactory\n(Factory)" as F
+participant "LedgerEntryRepository" as LR
+participant "AuditLogRepository" as AL
+participant "EventEmitter2\n(Observer)" as EV
+participant "DomainEventNotificationListener" as NL
+database PostgreSQL as DB
+
+Staff -> C : POST /api/orders/:id/deliver\n{ deliveredAt?, note? }
+note right of C : JwtAuthGuard + RolesGuard (supplier)\nDeliverOrderDto validation (400)
+C -> S : deliver(user, id, dto)
+S -> OR : findById(id)
+OR --> S : order (workshopId)
+S -> TX : run(work)
+activate TX
+TX -> CA : lockAccount(workshopId, tx)
+CA -> DB : SELECT ... FROM "CreditAccount"\nWHERE "workshopId" = $1 FOR UPDATE
+CA --> TX : account (paymentTermDays)
+TX -> OR : findById(id, tx)  (fresh read after the lock)
+TX -> O : markDelivered(deliveredAt)
+O -> O : ApprovedState.deliver()\n→ DeliveredState
+note right of O
+  Any other state throws
+  IllegalOrderTransitionError (409).
+  Future date / before approval:
+  INVALID_DELIVERY_DATE (422).
+end note
+TX -> OR : save(order, APPROVED, tx)
+TX -> IS : issueForDelivery(deliveredOrder, tx)
+activate IS
+IS -> DR : create({orderId, deliveredAt, deliveredById, note}, tx)
+IS -> IR : findLatestNumber(tx)
+IR --> IS : "INV-00007"
+IS -> IS : number = nextInvoiceNumber() = "INV-00008"\ndueDate = Invoice.dueDateFor(deliveredAt, paymentTermDays)
+IS -> IR : create({number, amount, dueDate, lines}, tx)
+IR --> IS : invoice id
+IS -> F : invoice({workshopId, referenceId: invoiceId, amount})
+F --> IS : LedgerEntryDraft {INVOICE, +amount, ref INVOICE}
+IS -> LR : append(draft, tx)
+LR -> DB : INSERT INTO "LedgerEntry" (append-only)
+IS -> AL : record(INVOICE_ISSUED, tx)
+IS --> TX : InvoiceIssuedEvent
+deactivate IS
+TX -> AL : record(ORDER_DELIVERED, tx)
+TX -> DB : COMMIT (row lock released)
+deactivate TX
+note right of S
+  Exposure is unchanged: the amount leaves
+  "approved, not delivered" and enters the
+  ledger balance in the same transaction.
+end note
+S -> EV : await emitAsync(invoice.issued, event)
+EV -> NL : onInvoiceIssued(event)
+NL -> DB : INSERT "Notification" for each workshop user
+note right of NL : Errors are logged, never thrown:\nthe delivery is already committed.
+S --> C : OrderView (status DELIVERED)
+C --> Staff : 200
+@enduml

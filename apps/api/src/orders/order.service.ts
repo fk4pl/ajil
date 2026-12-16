@@ -13,6 +13,7 @@ import {
   AUDIT_LOG_REPOSITORY,
   type AuditLogRepository,
 } from '../shared/audit/audit-log.repository';
+import { InvoicingService } from '../invoicing/invoicing.service';
 import { DomainError } from '../shared/domain/domain-error';
 import { Money } from '../shared/domain/money';
 import {
@@ -26,13 +27,13 @@ import {
   type TransactionRunner,
 } from '../shared/persistence/transaction-runner';
 import { Order } from './domain/order';
-import { OrderQueryDto, PlaceOrderDto } from './dto/order.dto';
+import { DeliverOrderDto, OrderQueryDto, PlaceOrderDto } from './dto/order.dto';
 import { toDomain, toOrderView, type OrderView } from './order-view';
 import { ORDER_REPOSITORY, type OrderRepository } from './repositories/order.repository';
 
 /**
  * Use cases of the order lifecycle: place, list, cancel (workshop) and
- * approve / reject (supplier). Business rules live in the Order class (State
+ * approve / reject / deliver (supplier). Business rules live in the Order class (State
  * pattern) and in the credit rules (Strategy pattern); this service only
  * loads data, defines the transaction and records who did what.
  */
@@ -45,6 +46,7 @@ export class OrderService {
     @Inject(TRANSACTION_RUNNER) private readonly transactions: TransactionRunner,
     @Inject(AUDIT_LOG_REPOSITORY) private readonly audit: AuditLogRepository,
     private readonly events: EventEmitter2,
+    private readonly invoicing: InvoicingService,
   ) {}
 
   async place(user: AuthUser, dto: PlaceOrderDto): Promise<OrderView> {
@@ -185,6 +187,56 @@ export class OrderService {
 
     // Published only after the transaction has committed (Observer pattern).
     this.publishDecision(user, order);
+    return this.view(id);
+  }
+
+  /**
+   * Records the delivery of an approved order. One transaction: lock the credit
+   * account (approvals of the same workshop wait, and we read its payment term),
+   * move the order to DELIVERED (State pattern: 409 unless APPROVED), then let
+   * invoicing create the delivery, the invoice and its INVOICE ledger entry.
+   * The exposure does not change: the order leaves "approved, not delivered"
+   * and the same amount enters the ledger balance.
+   */
+  async deliver(user: AuthUser, id: string, dto: DeliverOrderDto): Promise<OrderView> {
+    const { workshopId } = await this.findOrThrow(id);
+    const deliveredAt = dto.deliveredAt ?? new Date();
+
+    const event = await this.transactions.run(async (tx) => {
+      const account = await this.credit.lockAccount(workshopId, tx);
+      const order = toDomain(await this.findOrThrow(id, tx)); // fresh read after the lock
+      const previousStatus = order.status;
+      order.markDelivered(deliveredAt);
+      await this.orders.save(order, previousStatus, tx);
+
+      const issued = await this.invoicing.issueForDelivery(
+        {
+          orderId: order.id,
+          workshopId,
+          lines: order.lines,
+          deliveredAt,
+          deliveredById: user.id,
+          note: dto.note || null,
+          paymentTermDays: account.paymentTermDays,
+        },
+        tx,
+      );
+      await this.audit.record(
+        {
+          actorId: user.id,
+          action: 'ORDER_DELIVERED',
+          entityType: 'Order',
+          entityId: id,
+          data: { deliveredAt: deliveredAt.toISOString(), invoiceId: issued.invoiceId },
+        },
+        tx,
+      );
+      return issued;
+    });
+
+    // Published only after the transaction has committed (Observer pattern).
+    // emitAsync waits for the listeners, which handle their own errors.
+    await this.events.emitAsync(DomainEvents.INVOICE_ISSUED, event);
     return this.view(id);
   }
 

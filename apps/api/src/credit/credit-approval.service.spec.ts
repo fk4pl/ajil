@@ -66,6 +66,15 @@ class FakeInvoices implements InvoiceRepository {
   async findByWorkshop() {
     return this.invoices;
   }
+  async findMany() {
+    return [];
+  }
+  async findLatestNumber() {
+    return null;
+  }
+  async create(): Promise<{ id: string }> {
+    throw new Error('not used by the credit check');
+  }
 }
 
 const account = (status: WorkshopStatus = WorkshopStatus.ACTIVE): CreditAccountWithWorkshop => ({

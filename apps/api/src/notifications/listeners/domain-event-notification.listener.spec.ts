@@ -1,0 +1,76 @@
+import { NotificationType } from '@prisma/client';
+import {
+  InvoiceIssuedEvent,
+  OrderApprovedEvent,
+  OrderRejectedEvent,
+} from '../../shared/events/domain-events';
+import type {
+  NotificationRepository,
+  WorkshopNotification,
+} from '../repositories/notification.repository';
+import { DomainEventNotificationListener } from './domain-event-notification.listener';
+
+describe('DomainEventNotificationListener (Observer)', () => {
+  let sent: WorkshopNotification[];
+  let listener: DomainEventNotificationListener;
+
+  beforeEach(() => {
+    sent = [];
+    const repo = {
+      createForWorkshopUsers: async (n: WorkshopNotification) => (sent.push(n), 1),
+    };
+    listener = new DomainEventNotificationListener(repo as unknown as NotificationRepository);
+  });
+
+  it('notifies the workshop when its order is approved', async () => {
+    await listener.onOrderApproved(new OrderApprovedEvent('s1', 'w1', 'abcdef12-3456', 125_050));
+    expect(sent).toEqual([
+      {
+        workshopId: 'w1',
+        type: NotificationType.ORDER_APPROVED,
+        message: 'Your order abcdef12 (1250.50 TRY) was approved.',
+      },
+    ]);
+  });
+
+  it('notifies the workshop with the reason when its order is rejected', async () => {
+    await listener.onOrderRejected(
+      new OrderRejectedEvent('s1', 'w1', 'abcdef12-3456', 'Over limit'),
+    );
+    expect(sent[0]).toMatchObject({
+      type: NotificationType.ORDER_REJECTED,
+      message: expect.stringContaining('Over limit'),
+    });
+  });
+
+  it('notifies the workshop of a new invoice with its number, amount and due date', async () => {
+    const event = new InvoiceIssuedEvent(
+      's1',
+      'w1',
+      'inv-1',
+      'INV-00042',
+      50_000,
+      new Date('2027-01-15T08:00:00Z'),
+    );
+    await listener.onInvoiceIssued(event);
+    expect(sent[0]).toEqual({
+      workshopId: 'w1',
+      type: NotificationType.INVOICE_ISSUED,
+      message: 'Invoice INV-00042 (500.00 TRY) was issued, due on 2027-01-15.',
+      relatedInvoiceId: 'inv-1',
+    });
+  });
+
+  it('does not throw when saving the notification fails (the action is already committed)', async () => {
+    const failing = {
+      createForWorkshopUsers: async () => {
+        throw new Error('database down');
+      },
+    };
+    const quiet = new DomainEventNotificationListener(failing as unknown as NotificationRepository);
+    jest.spyOn(quiet['logger'], 'error').mockImplementation(() => undefined);
+    await expect(
+      quiet.onOrderApproved(new OrderApprovedEvent('s1', 'w1', 'o1', 100)),
+    ).resolves.toBeUndefined();
+  });
+});
