@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { LedgerEntry } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TransactionClient } from '../../shared/persistence/transaction-runner';
-import { LedgerEntryRepository, NewLedgerEntry } from './ledger-entry.repository';
+import type { LedgerEntryDraft } from '../domain/ledger-entry-draft';
+import { LedgerEntryRepository } from './ledger-entry.repository';
 
 /**
  * Added in Phase 1 because the credit check needs the ledger balance.
@@ -12,8 +13,10 @@ import { LedgerEntryRepository, NewLedgerEntry } from './ledger-entry.repository
 export class PrismaLedgerEntryRepository implements LedgerEntryRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  append(entry: NewLedgerEntry, tx?: TransactionClient): Promise<LedgerEntry> {
-    return (tx ?? this.prisma).ledgerEntry.create({ data: entry });
+  append(entry: LedgerEntryDraft, tx?: TransactionClient): Promise<LedgerEntry> {
+    return (tx ?? this.prisma).ledgerEntry.create({
+      data: { ...entry, amount: entry.amount.toKurus() }, // stored as signed kuruş
+    });
   }
 
   /** Balance = SUM(amount); debits are positive, credits negative. */
