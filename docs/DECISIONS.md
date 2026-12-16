@@ -124,3 +124,40 @@ All other libraries are the ones listed in the technology section of the project
 - **What:** The cart is stored in `localStorage` under a key per user (`ajil_cart:<userId>`, `apps/web/src/pages/orders/cart.ts`) and sent to the server only when the order is placed. `AuthProvider` switches the cart when the logged-in user changes and empties it on logout. The server always takes the current catalogue price.
 - **Why:** A cart is not a business record; nothing needs to be audited or shared until the order exists. No database table or API is needed. The per-user key and the logout clean-up stop two users of the same browser from seeing each other's cart.
 - **Alternative:** A `Cart` table on the server (survives a browser change, but more code for little benefit).
+
+## Phase 2: Delivery, invoicing and ledger
+
+### D-23: Recording a delivery is an order endpoint that calls invoicing
+- **What:** `POST /api/orders/:id/deliver` lives in the orders module. `OrderService.deliver()` runs the transaction, changes the order state and calls `InvoicingService.issueForDelivery()`, which creates the delivery, the invoice and the ledger entry. Invoicing defines its own input type (`DeliveredOrder`) and does not import anything from orders.
+- **Why:** Delivering is an order transition, like approve and reject, so it uses the same State pattern and the same transaction style. The credit module already imports invoicing (for overdue invoices), so if invoicing imported orders the modules would form a cycle (orders → credit → invoicing → orders), which D-19 avoids. The delivery, the order status, the invoice and the ledger entry must be saved together, so an event published after commit could not be used for this step.
+- **Alternative:** A `POST /api/deliveries` endpoint in invoicing that reads and updates orders through an interface implemented by the orders module (cleaner module boundary, but more code and harder to explain), or creating the invoice in an event listener (not atomic: the order could be DELIVERED without an invoice).
+
+### D-24: Invoice numbers are "latest + 1" inside the transaction
+- **What:** `nextInvoiceNumber()` reads the highest number (`INV-00007`) and adds one. The `number` column is unique; if two deliveries pick the same number at the same moment, the second one fails with `409 CONCURRENT_UPDATE` and the user retries.
+- **Why:** Simple to read and explain, and the unique index makes duplicates impossible. Collisions need two deliveries in the same few milliseconds, which is rare for one supplier. Zero padding to five digits keeps text sorting correct up to 99,999 invoices.
+- **Alternative:** A PostgreSQL sequence (no collisions, but more raw SQL, which we limit to row locks and the trigger) or a retry loop around the transaction (more code).
+
+### D-25: The due date is fixed when the invoice is issued
+- **What:** `dueDate = deliveredAt + paymentTermDays`, where the term is read from the workshop's `CreditAccount` while the account row is locked. The value is stored on the invoice and never recalculated. The delivery date may be entered afterwards, but not in the future and not before the approval.
+- **Why:** Rule 6: term, limit and policy changes are not retroactive. An integration test changes the term and checks that the existing invoice keeps its due date while the next invoice uses the new term.
+- **Alternative:** Calculating the due date when it is needed from the current term (always "up to date", but an old invoice could suddenly become overdue).
+
+### D-26: Phase 2 added the first notification listener
+- **What:** `DomainEventNotificationListener` (notifications module) reacts to `OrderApproved`, `OrderRejected` and `InvoiceIssued`. Phase 2 also implemented `PrismaNotificationRepository` for the Phase 0 interface and added `createForWorkshopUsers`. The notification screen, read status and the daily reminder job stay in Phase 5. Agreed in the team before the change.
+- **Why:** The Observer pattern needs a real observer to be demonstrable; the events of Phases 1 and 2 already existed but nobody listened. The listener is small and the Phase 5 owner builds on it.
+- **Alternative:** An audit-log listener only (the audit log is already written inside the transaction, see D-20, so it would duplicate records), or waiting for Phase 5 (the pattern would only exist on paper until then).
+
+### D-27: The delivery waits for its listeners; the approval does not
+- **What:** `OrderService.deliver()` publishes `InvoiceIssuedEvent` with `await emitAsync(...)`; the approval still uses `emit(...)`. Listeners catch and log their own errors.
+- **Why:** With `emitAsync` the workshop's notification exists when the response is sent, which makes the behaviour predictable and testable. Because the listener never throws, waiting cannot turn a saved delivery into an error. The approval was left unchanged to keep the Phase 1 code stable.
+- **Alternative:** `emit` everywhere (the integration test would have to poll, as the approval notification test does) or a message queue (far too much for this project).
+
+### D-28: Corrections are possible in the factory, but there is no reversal endpoint yet
+- **What:** `LedgerEntryFactory.reversal()` creates a `REVERSAL` entry with the opposite sign and `reversesEntryId`, and is unit-tested. No API calls it yet.
+- **Why:** A reversal only makes sense together with the business document it corrects (a bounced payment, a wrong return), and those use cases belong to Phases 3 and 4. Reversing a single entry without changing the invoice or payment would make the invoice open amount and the balance disagree.
+- **Alternative:** A generic admin "reverse entry" endpoint now (easy to add, but easy to misuse).
+
+### D-29: An invoice's open amount never goes below zero
+- **What:** `Invoice.openAmount` is clamped at zero. If a return is received after the invoice was fully paid, the invoice shows `PAID` with 0 open, and the excess appears as workshop credit in the ledger (the `RETURN_CREDIT` entry makes the balance negative).
+- **Why:** CLAUDE.md: "If the invoice is already paid, the excess becomes workshop credit." Credit belongs to the account, not to one invoice; FIFO allocation (Phase 3) must never see a negative open amount.
+- **Alternative:** Allowing negative open amounts (the same credit would be visible both on the invoice and in the balance).
