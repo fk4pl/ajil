@@ -1,8 +1,91 @@
 @startuml sequence-payment
 title Ajil – Payment recording with FIFO allocation (Phase 3)
-' [TO BE COMPLETED BY MODULE OWNER]
-note as N
-  This diagram is drawn by the module owner
-  during their phase.
+autonumber
+actor "Supplier staff" as Staff
+participant "PaymentsController" as C
+participant "OrderService" as OS
+participant "PaymentService" as S
+participant "WorkshopLookup" as WL
+participant "TransactionRunner" as TX
+participant "CreditApprovalService" as CA
+participant "InvoiceRepository" as IR
+participant "Invoice\n(read model)" as INV
+participant "FifoAllocationStrategy\n(Strategy)" as FIFO
+participant "PaymentRepository" as PR
+participant "LedgerEntryFactory\n(Factory)" as F
+participant "LedgerEntryRepository" as LR
+participant "AuditLogRepository" as AL
+participant "EventEmitter2\n(Observer)" as EV
+participant "DomainEventNotificationListener" as NL
+database PostgreSQL as DB
+
+Staff -> C : POST /api/payments\n{ workshopId, amount (kuruş), method, reference?, receivedAt? }
+note right of C : JwtAuthGuard + RolesGuard (supplier, else 403)\nRecordPaymentDto validation (400)
+C -> S : record(user, dto)
+S -> S : receivedAt in the future?\n→ INVALID_PAYMENT_DATE (422)
+S -> WL : findById(workshopId)
+WL --> S : workshop (else WORKSHOP_NOT_FOUND, 404)
+S -> TX : run(work)
+activate TX
+TX -> CA : lockAccount(workshopId, tx)
+CA -> DB : SELECT ... FROM "CreditAccount"\nWHERE "workshopId" = $1 FOR UPDATE
+note right of CA
+  Same row as order approval and delivery:
+  a second payment for this workshop waits
+  here, then sees the allocations of the first.
 end note
+TX -> IR : findByWorkshop(workshopId, tx)
+IR --> TX : invoices with allocations and returns
+TX -> INV : Invoice.from(row).openAmount
+note right of INV : open = amount − allocations − received returns
+TX -> FIFO : allocate(amount, openInvoices)
+activate FIFO
+FIFO -> FIFO : sort by dueDate, issueDate, number
+loop each open invoice while money is left
+  FIFO -> FIFO : share = min(remaining, openAmount)
+end
+FIFO --> TX : AllocationPlan { allocations, remainder }
+deactivate FIFO
+TX -> PR : create({payment, allocations}, tx)
+PR -> DB : INSERT "Payment", "PaymentAllocation"
+PR --> TX : payment id
+TX -> F : payment({workshopId, referenceId: paymentId, amount})
+F --> TX : LedgerEntryDraft {PAYMENT, −amount, ref PAYMENT}
+TX -> LR : append(draft, tx)
+LR -> DB : INSERT INTO "LedgerEntry" (append-only)
+TX -> AL : record(PAYMENT_RECORDED, {allocations, unallocated}, tx)
+TX -> DB : COMMIT (row lock released)
+deactivate TX
+note right of S
+  remainder > 0 is workshop credit (advance):
+  the ledger balance goes below the open
+  invoices; it is not stored anywhere else.
+end note
+S -> EV : await emitAsync(payment.recorded,\nPaymentRecordedEvent{amount, unallocatedAmount})
+EV -> NL : onPaymentRecorded(event)
+NL -> DB : INSERT "Notification" for each workshop user
+note right of NL : Errors are logged, never thrown:\nthe payment is already committed.
+S --> C : PaymentView (allocations, unallocatedAmount)
+C --> Staff : 201
+
+== Later: the advance is used when the next invoice is issued ==
+
+Staff -> OS : POST /api/orders/:id/deliver
+activate OS
+OS -> CA : lockAccount(workshopId, tx)
+OS -> OS : issueForDelivery(...) → new invoice + INVOICE entry\n(see sequence-delivery-invoice)
+OS -> S : applyAdvances(workshopId, actorId, tx)\n(same transaction, lock already held)
+activate S
+S -> PR : findByWorkshop(workshopId, tx)
+S -> S : payments with unallocatedAmount > 0,\noldest received first
+S -> IR : findByWorkshop(workshopId, tx)
+loop each payment with an advance while an invoice is open
+  S -> FIFO : allocate(unallocatedAmount, openInvoices)
+  S -> PR : addAllocations(paymentId, allocations, tx)
+  S -> AL : record(ADVANCE_APPLIED, tx)
+end
+note right of S : No ledger entry: the money was credited\nwhen it was received. Only invoice status changes.
+deactivate S
+OS -> DB : COMMIT (invoice and advance together, or nothing)
+deactivate OS
 @enduml
