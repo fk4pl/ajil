@@ -1,0 +1,128 @@
+@startuml class
+title Ajil – Class diagram (domain and pattern classes)
+' Phase 0 classes. Module owners add their classes (order states, credit rules,
+' allocation strategy, LedgerEntryFactory) in their phase.
+skinparam classAttributeIconSize 0
+hide empty members
+
+package "shared/domain" {
+  class Money <<value object>> {
+    - kurus: number
+    - Money(kurus)
+    + {static} ZERO: Money
+    + {static} fromKurus(kurus): Money
+    + {static} fromLira(lira, kurus): Money
+    + {static} sum(amounts): Money
+    + {static} min(a, b): Money
+    + add(other): Money
+    + subtract(other): Money
+    + multiply(quantity): Money
+    + negate(): Money
+    + abs(): Money
+    + isZero() / isPositive() / isNegative(): boolean
+    + equals(other) / greaterThan(other) / lessThan(other): boolean
+    + toKurus(): number
+    + toString(): string
+  }
+  class DomainError {
+    + code: string
+    + statusCode: number
+  }
+  DomainError --|> Error
+  Money ..> DomainError : throws
+}
+
+package "shared/events (Observer)" {
+  abstract class DomainEvent {
+    + occurredAt: Date
+    + actorId: string
+    + workshopId: string
+  }
+  class OrderApprovedEvent {
+    + orderId
+    + totalAmount
+  }
+  class OrderRejectedEvent {
+    + orderId
+    + reason
+  }
+  class InvoiceIssuedEvent {
+    + invoiceId
+    + invoiceNumber
+    + amount
+    + dueDate
+  }
+  class PaymentRecordedEvent {
+    + paymentId
+    + amount
+    + unallocatedAmount
+  }
+  class ReturnReceivedEvent {
+    + returnId
+    + invoiceId
+    + creditAmount
+  }
+  DomainEvent <|-- OrderApprovedEvent
+  DomainEvent <|-- OrderRejectedEvent
+  DomainEvent <|-- InvoiceIssuedEvent
+  DomainEvent <|-- PaymentRecordedEvent
+  DomainEvent <|-- ReturnReceivedEvent
+}
+
+package "shared/persistence" {
+  interface TransactionRunner {
+    + run<T>(work: (tx) => Promise<T>): Promise<T>
+  }
+  class PrismaTransactionRunner
+  TransactionRunner <|.. PrismaTransactionRunner
+}
+
+package "Repository interfaces" {
+  interface UserRepository {
+    + findByEmail(email)
+    + findById(id)
+  }
+  interface ProductRepository
+  interface OrderRepository {
+    + sumApprovedNotDelivered(workshopId, tx?)
+  }
+  interface CreditAccountRepository {
+    + lockByWorkshopId(workshopId, tx)
+  }
+  interface CreditPolicyRepository {
+    + findActive(at, tx?)
+  }
+  interface InvoiceRepository
+  interface LedgerEntryRepository {
+    + append(entry, tx?)
+    + balanceOf(workshopId, tx?)
+  }
+  interface PaymentRepository
+  interface ReturnRepository {
+    + returnedQuantity(invoiceLineId, tx?)
+  }
+  interface NotificationRepository
+  interface AuditLogRepository {
+    + record(entry, tx?)
+  }
+  class PrismaUserRepository
+  class PrismaAuditLogRepository
+  UserRepository <|.. PrismaUserRepository
+  AuditLogRepository <|.. PrismaAuditLogRepository
+}
+
+package "auth" {
+  interface PasswordHasher {
+    + hash(plain)
+    + verify(plain, hash)
+  }
+  class BcryptPasswordHasher
+  class AuthService {
+    + login(email, password)
+    + me(userId)
+  }
+  PasswordHasher <|.. BcryptPasswordHasher
+  AuthService --> UserRepository : <<inject USER_REPOSITORY>>
+  AuthService --> PasswordHasher : <<inject PASSWORD_HASHER>>
+}
+@enduml

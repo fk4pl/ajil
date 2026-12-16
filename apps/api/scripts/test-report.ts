@@ -1,0 +1,209 @@
+/**
+ * Generates docs/TEST_REPORT.md from the output of tests that actually ran.
+ *
+ *   npm run test:report
+ *
+ * 1. Runs the unit tests (with coverage) and the integration tests, asking
+ *    Jest for machine-readable JSON results.
+ * 2. Writes a Markdown table with one row per test case, using the
+ *    describe/it names, and the coverage summary.
+ *
+ * Nothing in the report is typed by hand: if a test did not run, it is not
+ * in the report. Re-run this script after every phase.
+ */
+import { spawnSync } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
+
+const API_DIR = path.join(__dirname, '..');
+const REPORT_FILE = path.join(API_DIR, '..', '..', 'docs', 'TEST_REPORT.md');
+const RESULTS_DIR = path.join(API_DIR, 'coverage');
+const JEST_BIN = path.join(path.dirname(require.resolve('jest/package.json')), 'bin', 'jest.js');
+
+interface JestAssertion {
+  ancestorTitles: string[];
+  title: string;
+  status: 'passed' | 'failed' | 'pending' | 'skipped' | 'todo' | 'disabled';
+  duration?: number | null;
+  failureMessages: string[];
+}
+
+interface JestFileResult {
+  name: string;
+  assertionResults: JestAssertion[];
+}
+
+interface JestJson {
+  numTotalTests: number;
+  numPassedTests: number;
+  numFailedTests: number;
+  numPendingTests: number;
+  success: boolean;
+  testResults: JestFileResult[];
+}
+
+interface CoverageTotals {
+  lines: { pct: number };
+  statements: { pct: number };
+  functions: { pct: number };
+  branches: { pct: number };
+}
+
+interface SuiteRun {
+  label: string;
+  idPrefix: string;
+  type: string;
+  command: string;
+  results: JestJson | null;
+  coverage: CoverageTotals | null;
+}
+
+function runJest(label: string, idPrefix: string, type: string, args: string[], coverageDir: string): SuiteRun {
+  const outputFile = path.join(RESULTS_DIR, `${idPrefix.toLowerCase()}-results.json`);
+  fs.mkdirSync(RESULTS_DIR, { recursive: true });
+  fs.rmSync(outputFile, { force: true });
+
+  const jestArgs = [...args, '--coverage', '--json', `--outputFile=${outputFile}`];
+  const command = ['jest', ...args, '--coverage'].join(' ');
+  console.log(`\n> ${command}\n`);
+  // NestJS 12 is published as ES modules; this flag lets Jest load them (as in the NestJS starter).
+  spawnSync(process.execPath, ['--experimental-vm-modules', JEST_BIN, ...jestArgs], {
+    cwd: API_DIR,
+    stdio: 'inherit',
+    env: process.env,
+  });
+
+  const results = fs.existsSync(outputFile)
+    ? (JSON.parse(fs.readFileSync(outputFile, 'utf8')) as JestJson)
+    : null;
+  const summaryFile = path.join(API_DIR, coverageDir, 'coverage-summary.json');
+  const coverage = fs.existsSync(summaryFile)
+    ? (JSON.parse(fs.readFileSync(summaryFile, 'utf8')).total as CoverageTotals)
+    : null;
+  return { label, idPrefix, type, command, results, coverage };
+}
+
+function escapeCell(text: string): string {
+  return text.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
+function statusText(status: JestAssertion['status']): string {
+  if (status === 'passed') return 'Passed';
+  if (status === 'failed') return '**Failed**';
+  return 'Skipped';
+}
+
+function caseTable(run: SuiteRun): string[] {
+  if (!run.results) {
+    return [`_The ${run.label.toLowerCase()} did not produce results (see the console output of the run)._`, ''];
+  }
+  const lines = [
+    '| ID | Test file | Description | Type | Expected result | Actual result |',
+    '|----|-----------|-------------|------|-----------------|---------------|',
+  ];
+  let counter = 0;
+  const files = [...run.results.testResults].sort((a, b) => a.name.localeCompare(b.name));
+  for (const file of files) {
+    const relative = path.relative(API_DIR, file.name);
+    for (const test of file.assertionResults) {
+      counter += 1;
+      const id = `${run.idPrefix}-${String(counter).padStart(3, '0')}`;
+      const description = [...test.ancestorTitles, test.title].join(' › ');
+      lines.push(
+        `| ${id} | \`${relative}\` | ${escapeCell(description)} | ${run.type} | Test passes | ${statusText(test.status)} |`,
+      );
+    }
+  }
+  lines.push('');
+  return lines;
+}
+
+function failures(run: SuiteRun): string[] {
+  if (!run.results) return [];
+  const failed = run.results.testResults.flatMap((file) =>
+    file.assertionResults
+      .filter((test) => test.status === 'failed')
+      .map((test) => ({ file: path.relative(API_DIR, file.name), test })),
+  );
+  if (failed.length === 0) return [];
+  const lines = [`### Failures (${run.label.toLowerCase()})`, ''];
+  for (const { file, test } of failed) {
+    lines.push(`- \`${file}\`: ${escapeCell([...test.ancestorTitles, test.title].join(' › '))}`);
+    const firstLine = (test.failureMessages[0] ?? '').split('\n')[0];
+    if (firstLine) lines.push(`  - ${escapeCell(firstLine)}`);
+  }
+  lines.push('');
+  return lines;
+}
+
+function pct(value: number | undefined): string {
+  return value === undefined ? 'n/a' : `${value.toFixed(1)}%`;
+}
+
+function buildReport(runs: SuiteRun[]): string {
+  const generatedAt = new Date().toISOString();
+  const lines: string[] = [
+    '# Test Report',
+    '',
+    `> Generated automatically by \`npm run test:report\` on ${generatedAt}.`,
+    '> Do not edit by hand: every row below comes from the JSON output of a real Jest run.',
+    '',
+    '## Test strategy',
+    '',
+    '- **Unit tests** (`apps/api/src/**/*.spec.ts`): domain classes and services in isolation.',
+    '  Services are tested with in-memory fake repositories, so no database is needed.',
+    '- **Integration tests** (`apps/api/test/*.e2e-spec.ts`): the whole NestJS application is',
+    '  started in memory and called over HTTP with Supertest, against a separate PostgreSQL',
+    '  database (`ajil_test`) that is reset (migrations + seed) before the run.',
+    '- Every feature is tested with normal and error scenarios (invalid input, missing',
+    '  authentication, wrong role, business rule violations).',
+    '',
+    '## Summary',
+    '',
+    '| Suite | Command | Total | Passed | Failed | Skipped |',
+    '|-------|---------|-------|--------|--------|---------|',
+  ];
+
+  for (const run of runs) {
+    const r = run.results;
+    lines.push(
+      r
+        ? `| ${run.label} | \`${run.command}\` | ${r.numTotalTests} | ${r.numPassedTests} | ${r.numFailedTests} | ${r.numPendingTests} |`
+        : `| ${run.label} | \`${run.command}\` | – | – | – | – (did not run) |`,
+    );
+  }
+
+  lines.push('', '## Coverage summary', '');
+  lines.push('| Suite | Statements | Branches | Functions | Lines |');
+  lines.push('|-------|------------|----------|-----------|-------|');
+  for (const run of runs) {
+    const c = run.coverage;
+    lines.push(
+      `| ${run.label} | ${pct(c?.statements.pct)} | ${pct(c?.branches.pct)} | ${pct(c?.functions.pct)} | ${pct(c?.lines.pct)} |`,
+    );
+  }
+  lines.push('');
+
+  for (const run of runs) {
+    lines.push(`## Test cases: ${run.label.toLowerCase()}`, '');
+    lines.push(...caseTable(run));
+    lines.push(...failures(run));
+  }
+
+  return lines.join('\n');
+}
+
+function main(): void {
+  const runs = [
+    runJest('Unit tests', 'UT', 'Unit', [], 'coverage/unit'),
+    runJest('Integration tests', 'IT', 'Integration', ['--config', './test/jest-e2e.config.js', '--runInBand'], 'coverage/integration'),
+  ];
+  fs.mkdirSync(path.dirname(REPORT_FILE), { recursive: true });
+  fs.writeFileSync(REPORT_FILE, buildReport(runs) + '\n');
+  console.log(`\nTest report written to ${path.relative(process.cwd(), REPORT_FILE)}`);
+
+  const allPassed = runs.every((run) => run.results?.success === true);
+  process.exitCode = allPassed ? 0 : 1;
+}
+
+main();
