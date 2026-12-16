@@ -19,13 +19,13 @@ describe('Security and validation (integration)', () => {
 
   describe('authentication', () => {
     it('returns 401 for a protected endpoint without a cookie', async () => {
-      const response = await request(app.getHttpServer()).get('/api/orders/status').expect(401);
+      const response = await request(app.getHttpServer()).get('/api/orders').expect(401);
       expect(response.body.error.code).toBe('UNAUTHORIZED');
     });
 
     it('returns 401 for a forged or invalid token', async () => {
       await request(app.getHttpServer())
-        .get('/api/orders/status')
+        .get('/api/orders')
         .set('Cookie', ['ajil_token=not-a-real-jwt'])
         .expect(401);
     });
@@ -34,7 +34,7 @@ describe('Security and validation (integration)', () => {
   describe('role-based authorization', () => {
     it('allows a workshop user to call a workshop endpoint', async () => {
       await request(app.getHttpServer())
-        .get('/api/orders/status')
+        .get('/api/orders')
         .set('Cookie', workshopCookie)
         .expect(200);
     });
