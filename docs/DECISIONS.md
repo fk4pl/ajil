@@ -121,6 +121,6 @@ All other libraries are the ones listed in the technology section of the project
 - **Alternative:** A separate read-only query inside the credit module (no change to other modules, but duplicate data access).
 
 ### D-22: The cart is kept in the browser
-- **What:** The cart is stored in `localStorage` (`apps/web/src/pages/orders/cart.ts`) and sent to the server only when the order is placed. The server always takes the current catalogue price.
-- **Why:** A cart is not a business record; nothing needs to be audited or shared until the order exists. No database table or API is needed.
+- **What:** The cart is stored in `localStorage` under a key per user (`ajil_cart:<userId>`, `apps/web/src/pages/orders/cart.ts`) and sent to the server only when the order is placed. `AuthProvider` switches the cart when the logged-in user changes and empties it on logout. The server always takes the current catalogue price.
+- **Why:** A cart is not a business record; nothing needs to be audited or shared until the order exists. No database table or API is needed. The per-user key and the logout clean-up stop two users of the same browser from seeing each other's cart.
 - **Alternative:** A `Cart` table on the server (survives a browser change, but more code for little benefit).
