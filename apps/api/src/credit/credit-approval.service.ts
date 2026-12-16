@@ -21,6 +21,7 @@ import { oldestOverdueDays } from './domain/overdue';
 import {
   CREDIT_ACCOUNT_REPOSITORY,
   type CreditAccountRepository,
+  type CreditAccountWithWorkshop,
 } from './repositories/credit-account.repository';
 import {
   CREDIT_POLICY_REPOSITORY,
@@ -62,12 +63,14 @@ export class CreditApprovalService {
   ) {}
 
   /**
-   * Locks the workshop's credit account row until the transaction ends.
-   * Call it first in the approval transaction, before reading any balance.
+   * Locks the workshop's credit account row until the transaction ends and
+   * returns it. Call it first in the approval (or delivery) transaction,
+   * before reading any balance.
    */
-  async lockAccount(workshopId: string, tx: TransactionClient): Promise<void> {
+  async lockAccount(workshopId: string, tx: TransactionClient): Promise<CreditAccountWithWorkshop> {
     const account = await this.accounts.lockByWorkshopId(workshopId, tx);
     if (!account) throw noAccount();
+    return account;
   }
 
   /** Evaluates every rule (in order) and returns all results, not only the first failure. */

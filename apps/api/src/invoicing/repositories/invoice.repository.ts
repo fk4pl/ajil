@@ -27,7 +27,7 @@ export interface NewInvoice {
   dueDate: Date;
   amount: Money;
   createdById: string;
-  lines: { productId: string; quantity: number; unitPrice: Money; lineTotal: Money }[];
+  lines: readonly { productId: string; quantity: number; unitPrice: Money; lineTotal: Money }[];
 }
 
 export interface InvoiceFilter {
