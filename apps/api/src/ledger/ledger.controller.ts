@@ -1,13 +1,19 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
+import type { AuthUser } from '../common/auth/auth-user';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { StatementQueryDto } from './dto/statement.dto';
+import { LedgerService, type StatementView } from './ledger.service';
 
-/**
- * Placeholder controller created in Phase 0. The module owner (Phase 2: delivery, invoicing and ledger)
- * replaces the status endpoint with the real ones.
- */
+/** HTTP only. The ledger has no write endpoints: entries come from business actions. */
 @Controller('ledger')
 export class LedgerController {
-  @Get('status')
-  status(): { module: string; implemented: boolean } {
-    return { module: 'ledger', implemented: false };
+  constructor(private readonly ledger: LedgerService) {}
+
+  @Get('statement')
+  statement(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StatementQueryDto,
+  ): Promise<StatementView> {
+    return this.ledger.statement(user, query.workshopId);
   }
 }
