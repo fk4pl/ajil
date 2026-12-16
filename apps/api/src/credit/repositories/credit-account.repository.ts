@@ -11,11 +11,17 @@ export type CreditAccountWithWorkshop = CreditAccount & {
 };
 
 export interface CreditAccountRepository {
-  findByWorkshopId(workshopId: string, tx?: TransactionClient): Promise<CreditAccountWithWorkshop | null>;
+  findByWorkshopId(
+    workshopId: string,
+    tx?: TransactionClient,
+  ): Promise<CreditAccountWithWorkshop | null>;
   /**
    * Reads the account with SELECT ... FOR UPDATE, so that two approvals for the
    * same workshop run one after the other. Must be called inside a transaction.
    */
-  lockByWorkshopId(workshopId: string, tx: TransactionClient): Promise<CreditAccountWithWorkshop | null>;
+  lockByWorkshopId(
+    workshopId: string,
+    tx: TransactionClient,
+  ): Promise<CreditAccountWithWorkshop | null>;
   findLimitHistory(workshopId: string): Promise<CreditLimitChange[]>;
 }

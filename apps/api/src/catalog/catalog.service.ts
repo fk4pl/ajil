@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Role, type Product } from '@prisma/client';
 import type { AuthUser } from '../common/auth/auth-user';
-import { AUDIT_LOG_REPOSITORY, type AuditLogRepository } from '../shared/audit/audit-log.repository';
+import {
+  AUDIT_LOG_REPOSITORY,
+  type AuditLogRepository,
+} from '../shared/audit/audit-log.repository';
 import { DomainError } from '../shared/domain/domain-error';
 import { CreateProductDto, ProductQueryDto, UpdateProductDto } from './dto/product.dto';
 import { PRODUCT_REPOSITORY, type ProductRepository } from './repositories/product.repository';

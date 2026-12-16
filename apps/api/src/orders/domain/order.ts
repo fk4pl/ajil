@@ -76,7 +76,10 @@ export class Order {
     const seen = new Set<string>();
     const lines = input.items.map(({ product, quantity }) => {
       if (seen.has(product.id)) {
-        throw new DomainError('DUPLICATE_PRODUCT', `Product "${product.name}" appears more than once.`);
+        throw new DomainError(
+          'DUPLICATE_PRODUCT',
+          `Product "${product.name}" appears more than once.`,
+        );
       }
       seen.add(product.id);
       if (!product.active) {
@@ -86,7 +89,12 @@ export class Order {
         throw new DomainError('INVALID_QUANTITY', 'Quantity must be a positive whole number.');
       }
       const unitPrice = Money.fromKurus(product.unitPrice);
-      return { productId: product.id, quantity, unitPrice, lineTotal: unitPrice.multiply(quantity) };
+      return {
+        productId: product.id,
+        quantity,
+        unitPrice,
+        lineTotal: unitPrice.multiply(quantity),
+      };
     });
     return new Order(
       randomUUID(),

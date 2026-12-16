@@ -55,7 +55,12 @@ function invoice(
 
 describe('Invoice open amount and overdue days (credit check input)', () => {
   it('subtracts payment allocations and received return credits from the amount', () => {
-    const inv = invoice(10_000, today, [3_000], [{ status: ReturnStatus.RECEIVED, amounts: [1_500] }]);
+    const inv = invoice(
+      10_000,
+      today,
+      [3_000],
+      [{ status: ReturnStatus.RECEIVED, amounts: [1_500] }],
+    );
     expect(openAmountOf(inv).toKurus()).toBe(5_500);
   });
 

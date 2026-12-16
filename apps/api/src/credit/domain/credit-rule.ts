@@ -35,6 +35,8 @@ export interface CreditRule {
 }
 
 /** available = credit limit − exposure (may be negative). */
-export function availableCredit(context: Pick<CreditCheckContext, 'creditLimit' | 'exposure'>): Money {
+export function availableCredit(
+  context: Pick<CreditCheckContext, 'creditLimit' | 'exposure'>,
+): Money {
   return context.creditLimit.subtract(context.exposure);
 }

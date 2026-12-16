@@ -28,7 +28,12 @@ class FakeProductRepository implements ProductRepository {
     return this.products.find((p) => p.sku === sku) ?? null;
   }
   async create(data: NewProduct) {
-    const product = { ...data, id: `p${this.products.length + 1}`, createdAt: new Date(), updatedAt: new Date() };
+    const product = {
+      ...data,
+      id: `p${this.products.length + 1}`,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
     this.products.push(product);
     return product;
   }
@@ -59,8 +64,20 @@ const product = (id: string, active = true): Product => ({
   updatedAt: new Date(),
 });
 
-const workshopUser: AuthUser = { id: 'u1', email: 'w@x', name: 'W', role: Role.WORKSHOP, workshopId: 'w1' };
-const staffUser: AuthUser = { id: 's1', email: 's@x', name: 'S', role: Role.SUPPLIER_STAFF, workshopId: null };
+const workshopUser: AuthUser = {
+  id: 'u1',
+  email: 'w@x',
+  name: 'W',
+  role: Role.WORKSHOP,
+  workshopId: 'w1',
+};
+const staffUser: AuthUser = {
+  id: 's1',
+  email: 's@x',
+  name: 'S',
+  role: Role.SUPPLIER_STAFF,
+  workshopId: null,
+};
 
 describe('CatalogService', () => {
   let repo: FakeProductRepository;
@@ -103,7 +120,10 @@ describe('CatalogService', () => {
   it('refuses a duplicate SKU with 409', async () => {
     const dto = { sku: 'SKU-1', name: 'x', brand: 'x', compatibility: 'x', unitPrice: 1 };
     await expect(service.create(staffUser, dto)).rejects.toThrow(DomainError);
-    await expect(service.create(staffUser, dto)).rejects.toMatchObject({ code: 'SKU_TAKEN', statusCode: 409 });
+    await expect(service.create(staffUser, dto)).rejects.toMatchObject({
+      code: 'SKU_TAKEN',
+      statusCode: 409,
+    });
   });
 
   it('deactivates a product and audits the previous values', async () => {

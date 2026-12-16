@@ -4,8 +4,18 @@ import { DomainError } from '../../shared/domain/domain-error';
 import { Order, OrderableProduct, OrderDecision } from './order';
 import { IllegalOrderTransitionError } from './order-state';
 
-const brakePads: OrderableProduct = { id: 'p1', name: 'Brake pads', unitPrice: 85_000, active: true };
-const oilFilter: OrderableProduct = { id: 'p2', name: 'Oil filter', unitPrice: 12_550, active: true };
+const brakePads: OrderableProduct = {
+  id: 'p1',
+  name: 'Brake pads',
+  unitPrice: 85_000,
+  active: true,
+};
+const oilFilter: OrderableProduct = {
+  id: 'p2',
+  name: 'Oil filter',
+  unitPrice: 12_550,
+  active: true,
+};
 
 const decision: OrderDecision = {
   decidedById: 'staff-1',
@@ -43,13 +53,21 @@ describe('Order', () => {
     it('rejects an inactive product', () => {
       const inactive = { ...brakePads, active: false };
       expect(() =>
-        Order.place({ workshopId: 'w1', createdById: 'u1', items: [{ product: inactive, quantity: 1 }] }),
+        Order.place({
+          workshopId: 'w1',
+          createdById: 'u1',
+          items: [{ product: inactive, quantity: 1 }],
+        }),
       ).toThrow(/no longer sold/);
     });
 
     it.each([0, -1, 1.5])('rejects quantity %p', (quantity) => {
       expect(() =>
-        Order.place({ workshopId: 'w1', createdById: 'u1', items: [{ product: brakePads, quantity }] }),
+        Order.place({
+          workshopId: 'w1',
+          createdById: 'u1',
+          items: [{ product: brakePads, quantity }],
+        }),
       ).toThrow(/positive whole number/);
     });
 

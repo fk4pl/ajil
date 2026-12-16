@@ -10,8 +10,14 @@ const WITH_WORKSHOP = { workshop: { select: { name: true, status: true } } } as 
 export class PrismaCreditAccountRepository implements CreditAccountRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findByWorkshopId(workshopId: string, tx?: TransactionClient): Promise<CreditAccountWithWorkshop | null> {
-    return (tx ?? this.prisma).creditAccount.findUnique({ where: { workshopId }, include: WITH_WORKSHOP });
+  findByWorkshopId(
+    workshopId: string,
+    tx?: TransactionClient,
+  ): Promise<CreditAccountWithWorkshop | null> {
+    return (tx ?? this.prisma).creditAccount.findUnique({
+      where: { workshopId },
+      include: WITH_WORKSHOP,
+    });
   }
 
   /**
@@ -19,7 +25,10 @@ export class PrismaCreditAccountRepository implements CreditAccountRepository {
    * parameterized raw query (the ${workshopId} value is sent as a parameter,
    * never pasted into the SQL text). The lock is held until the transaction ends.
    */
-  async lockByWorkshopId(workshopId: string, tx: TransactionClient): Promise<CreditAccountWithWorkshop | null> {
+  async lockByWorkshopId(
+    workshopId: string,
+    tx: TransactionClient,
+  ): Promise<CreditAccountWithWorkshop | null> {
     await tx.$queryRaw`SELECT id FROM "CreditAccount" WHERE "workshopId" = ${workshopId} FOR UPDATE`;
     return this.findByWorkshopId(workshopId, tx);
   }
