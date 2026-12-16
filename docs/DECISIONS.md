@@ -87,3 +87,40 @@ All other libraries are the ones listed in the technology section of the project
 - **What:** The root `package.json` has an `allowScripts` list: the Prisma packages may run their install scripts (they download the query engine); `bcrypt` and `@parcel/watcher` may not.
 - **Why:** npm 11+ blocks dependency install scripts by default, because they are a common supply-chain attack vector. `bcrypt` ships prebuilt binaries and works without its script; Prisma needs its engine.
 - **Alternative:** Allowing all install scripts (simpler, but less safe).
+
+## Phase 1: Catalogue and orders
+
+### D-16: Approval runs the credit check; a failed rule rejects the order automatically
+- **What:** "Approve" runs every credit rule. If all pass, the order becomes `APPROVED`; if any fails, it becomes `REJECTED` with the first failed rule's message as the reason. Staff can also reject manually with their own reason. Both paths store the credit check snapshot.
+- **Why:** The project rules say a failed rule must reject the order with a clear reason, and staff should not be able to override the credit check by approving anyway. Manual rejection covers non-credit reasons (e.g. out of stock).
+- **Alternative:** Show the result and let staff decide: more flexible, but the credit rules would only be advice.
+
+### D-17: All credit rules run, the rule list is injected
+- **What:** `CreditApprovalService` evaluates every rule, not only until the first failure. The rules and their order come from the `CREDIT_RULES` provider in `credit.module.ts`.
+- **Why:** The snapshot then explains every rule's result, and adding a rule does not change the service (Open/Closed).
+- **Alternative:** Stop at the first failure (slightly less work, but an incomplete explanation).
+
+### D-18: Row lock on `CreditAccount`, plus a status guard when saving
+- **What:** The approval transaction first locks the workshop's `CreditAccount` row with a parameterized `SELECT ... FOR UPDATE`, then re-reads the order and calculates the exposure. `OrderRepository.save()` updates the order only if its status is still the one that was read (409 `CONCURRENT_UPDATE` otherwise).
+- **Why:** Two approvals for the same workshop run one after the other, so the second one sees the first order as approved and they cannot jointly exceed the limit (tested in `test/orders.e2e-spec.ts`). The status guard also protects against a cancel and an approval of the same order at the same moment.
+- **Alternative:** `SERIALIZABLE` isolation with retries: correct, but harder to explain and needs retry logic.
+
+### D-19: The credit module does not depend on the orders module
+- **What:** The total of approved, undelivered orders (part of the exposure) is calculated by `OrderRepository` and passed into `CreditApprovalService.check()` by `OrderService`.
+- **Why:** `OrdersModule` already imports `CreditModule`; if credit also imported orders, the modules would depend on each other in a cycle.
+- **Alternative:** A `forwardRef` circular import (works, but couples the modules both ways).
+
+### D-20: Domain events are published after the transaction commits
+- **What:** `OrderApprovedEvent` and `OrderRejectedEvent` are emitted after `TransactionRunner.run()` returns. The audit log is written inside the transaction.
+- **Why:** Listeners (notifications in Phase 5) must not react to a decision that is later rolled back. The audit record must be saved together with the decision, or not at all.
+- **Alternative:** Emitting inside the transaction (listeners could see uncommitted or rolled-back decisions).
+
+### D-21: Phase 1 implemented the ledger balance and invoice queries
+- **What:** `PrismaLedgerEntryRepository` and `PrismaInvoiceRepository` were written in Phase 1 for the existing Phase 0 interfaces, because the credit check needs the ledger balance and overdue invoices. The invoice open amount for the overdue rule is calculated in `credit/domain/overdue.ts`.
+- **Why:** The credit check must use real data from the start; the classes are small and follow the Phase 0 interfaces, so the Phase 2 owner can extend them. Agreed in the team before the change.
+- **Alternative:** A separate read-only query inside the credit module (no change to other modules, but duplicate data access).
+
+### D-22: The cart is kept in the browser
+- **What:** The cart is stored in `localStorage` under a key per user (`ajil_cart:<userId>`, `apps/web/src/pages/orders/cart.ts`) and sent to the server only when the order is placed. `AuthProvider` switches the cart when the logged-in user changes and empties it on logout. The server always takes the current catalogue price.
+- **Why:** A cart is not a business record; nothing needs to be audited or shared until the order exists. No database table or API is needed. The per-user key and the logout clean-up stop two users of the same browser from seeing each other's cart.
+- **Alternative:** A `Cart` table on the server (survives a browser change, but more code for little benefit).

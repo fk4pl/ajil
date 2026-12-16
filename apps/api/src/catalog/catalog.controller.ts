@@ -1,13 +1,39 @@
-import { Controller, Get } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Role, type Product } from '@prisma/client';
+import type { AuthUser } from '../common/auth/auth-user';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
+import { CatalogService } from './catalog.service';
+import { CreateProductDto, ProductQueryDto, UpdateProductDto } from './dto/product.dto';
 
-/**
- * Placeholder controller created in Phase 0. The module owner (Phase 1: catalogue and orders)
- * replaces the status endpoint with the real ones.
- */
-@Controller('catalog')
+/** Any logged-in user may browse; only supplier users may change products. */
+@Controller('catalog/products')
 export class CatalogController {
-  @Get('status')
-  status(): { module: string; implemented: boolean } {
-    return { module: 'catalog', implemented: false };
+  constructor(private readonly catalog: CatalogService) {}
+
+  @Get()
+  search(@CurrentUser() user: AuthUser, @Query() query: ProductQueryDto): Promise<Product[]> {
+    return this.catalog.search(user, query);
+  }
+
+  @Get(':id')
+  get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<Product> {
+    return this.catalog.get(user, id);
+  }
+
+  @Roles(Role.SUPPLIER_ADMIN, Role.SUPPLIER_STAFF)
+  @Post()
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateProductDto): Promise<Product> {
+    return this.catalog.create(user, dto);
+  }
+
+  @Roles(Role.SUPPLIER_ADMIN, Role.SUPPLIER_STAFF)
+  @Patch(':id')
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateProductDto,
+  ): Promise<Product> {
+    return this.catalog.update(user, id, dto);
   }
 }

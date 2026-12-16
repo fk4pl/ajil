@@ -104,8 +104,8 @@ Key rules enforced by the schema:
 |---------|-------|--------|
 | Repository | `apps/api/src/*/repositories/*.repository.ts` | Interfaces in Phase 0, implementations per phase |
 | Observer | `apps/api/src/shared/events/domain-events.ts` | Event classes in Phase 0, listeners in Phases 2–5 |
-| Strategy | Credit rules, payment allocation | Phase 1, Phase 3 |
-| State | Order lifecycle | Phase 1 |
+| Strategy | `apps/api/src/credit/domain/` (credit rules); payment allocation | Credit rules done in Phase 1; allocation in Phase 3 |
+| State | `apps/api/src/orders/domain/` (order lifecycle) | Done in Phase 1 |
 | Factory | `LedgerEntryFactory` | Phase 2 |
 
 ### 3.1 Repository
@@ -130,11 +130,55 @@ Key rules enforced by the schema:
 
 ### 3.3 Strategy: credit rules and payment allocation *(Phase 1, Phase 3)*
 
+**Credit rules (Phase 1)**
+
+- **Where:**
+  - Interface: `apps/api/src/credit/domain/credit-rule.ts` (`CreditRule` with `name` and
+    `evaluate(context): RuleResult`, plus `CreditCheckContext` and the `CREDIT_RULES` token).
+  - Concrete strategies: `apps/api/src/credit/domain/rules/account-status.rule.ts`
+    (workshop must be `ACTIVE`), `overdue-invoice.rule.ts` (no open invoice overdue by more than the
+    policy's `maxOverdueDaysBeforeHold`), `credit-limit.rule.ts` (`orderTotal ≤ limit − exposure`).
+  - Context (the class that uses the strategies): `apps/api/src/credit/credit-approval.service.ts`.
+    It builds one `CreditCheckContext` (account, active policy, ledger balance, approved but undelivered
+    orders, overdue invoices), runs **every** rule in order and returns a `CreditCheckResult`
+    (`apps/api/src/credit/domain/credit-check-result.ts`).
+  - Registration: `apps/api/src/credit/credit.module.ts` provides the ordered list under `CREDIT_RULES`.
+- **Why:** Each rule is a small class that can be read and unit-tested on its own
+  (`rules/credit-rules.spec.ts`). The service only knows the interface, so a new rule (for example a
+  maximum single-order size) is a new class plus one line in the module: existing rules and the
+  service do not change (Open/Closed). All rules run even after one fails, so the stored snapshot
+  explains the decision completely; the rejection reason is the message of the first failed rule.
+- **Alternative:** One `checkCredit()` method with a chain of `if` statements. Shorter at first, but
+  every new rule edits the same method, rules cannot be tested separately, and the per-rule result
+  needed for the snapshot is harder to produce.
+
+**Payment allocation (Phase 3)**
+
 [TO BE COMPLETED BY MODULE OWNER]
 
 ### 3.4 State: order lifecycle *(Phase 1)*
 
-[TO BE COMPLETED BY MODULE OWNER]
+- **Where:**
+  - Abstract state: `apps/api/src/orders/domain/order-state.ts` (`OrderState` with `approve()`,
+    `reject()`, `cancel()`, `deliver()`; each default implementation throws
+    `IllegalOrderTransitionError`, a `DomainError` mapped to HTTP 409).
+  - Concrete states: `apps/api/src/orders/domain/states/` (`PendingApprovalState`, `ApprovedState`,
+    `DeliveredState`, `RejectedState`, `CancelledState`). Each overrides only the transitions it allows
+    and returns the next state object.
+  - Context: `apps/api/src/orders/domain/order.ts`. The `Order` aggregate holds its current state;
+    `approve`, `reject`, `cancel` and `markDelivered` first ask the state for the next state (which
+    throws if the move is illegal) and only then record the decision data.
+  - `orderStateFor(status)` in `states/order-state-factory.ts` rebuilds the state object from the
+    status stored in the database.
+  - Diagram: `docs/uml/state-order.puml`.
+- **Why:** The allowed transitions live in one place per status instead of `if (status === ...)`
+  checks scattered across services. An illegal move (e.g. delivering a rejected order, approving an
+  order twice, cancelling an approved order) always fails with the same meaningful error, whichever
+  endpoint triggers it. This is also an example of inheritance and polymorphism: the service calls
+  `order.approve(...)` without knowing which concrete state class answers.
+- **Alternative:** A transition table (`Record<status, allowedNextStatuses>`) checked in the service.
+  Less code, but behaviour per state cannot grow (for example, extra checks on delivery), and it is
+  easy to forget the check in a new use case.
 
 ### 3.5 Factory: `LedgerEntryFactory` *(Phase 2)*
 
@@ -144,13 +188,13 @@ Key rules enforced by the schema:
 
 | Principle | Where | How |
 |-----------|-------|-----|
-| Encapsulation | `apps/api/src/shared/domain/money.ts` | Private constructor and field; immutable; all arithmetic and validation inside the class |
-| Single Responsibility | `auth/auth.service.ts`, `auth/password/bcrypt-password-hasher.ts`, `auth/repositories/prisma-user.repository.ts` | Login logic, hashing and data access are separate classes |
-| Open/Closed | `shared/events/domain-events.ts` | New listeners without changing publishers (more in Phases 1–3: rules, strategies) |
-| Liskov Substitution | `PrismaUserRepository` / fake repository in `auth.service.spec.ts` | Any `UserRepository` implementation can replace another |
-| Interface Segregation | `*/repositories/*.repository.ts`, `auth/password/password-hasher.ts` | Small interfaces, one per aggregate or concern |
-| Dependency Inversion | `auth/auth.module.ts` | Services depend on tokens (`USER_REPOSITORY`, `PASSWORD_HASHER`, `TRANSACTION_RUNNER`); concrete classes are bound in the module |
-| Inheritance and polymorphism | `shared/events/domain-events.ts`, `shared/domain/domain-error.ts` | Events extend the abstract `DomainEvent`; business errors extend `DomainError` (order states in Phase 1) |
+| Encapsulation | `apps/api/src/shared/domain/money.ts`, `apps/api/src/orders/domain/order.ts` | `Money`: private constructor and field, immutable, arithmetic inside the class. `Order`: private state, changed only through `approve`/`reject`/`cancel`/`markDelivered` |
+| Single Responsibility | `auth/auth.service.ts`, `auth/password/bcrypt-password-hasher.ts`, `catalog/catalog.service.ts`, `orders/order.service.ts`, `credit/credit-approval.service.ts` | Login, hashing, catalogue, order use cases and the credit check are separate classes; each credit rule checks one thing |
+| Open/Closed | `shared/events/domain-events.ts`, `credit/credit.module.ts` | New listeners without changing publishers; a new credit rule is a new `CreditRule` class added to the `CREDIT_RULES` list |
+| Liskov Substitution | `PrismaUserRepository` / fake in `auth.service.spec.ts`; fakes in `orders/order.service.spec.ts` | Any repository implementation can replace another; any `CreditRule` can stand in the rule list (`credit-approval.service.spec.ts` uses a custom rule) |
+| Interface Segregation | `*/repositories/*.repository.ts`, `auth/password/password-hasher.ts`, `credit/domain/credit-rule.ts` | Small interfaces, one per aggregate or concern; `CreditRule` has a single method |
+| Dependency Inversion | `auth/auth.module.ts`, `orders/orders.module.ts`, `credit/credit.module.ts` | Services depend on tokens (`USER_REPOSITORY`, `ORDER_REPOSITORY`, `CREDIT_RULES`, `TRANSACTION_RUNNER`, ...); concrete classes are bound in the module |
+| Inheritance and polymorphism | `shared/events/domain-events.ts`, `shared/domain/domain-error.ts`, `orders/domain/order-state.ts` | Events extend the abstract `DomainEvent`; business errors extend `DomainError`; the five order states extend the abstract `OrderState` |
 
 ## 5. Module sections
 
@@ -167,3 +211,50 @@ sequence diagram of the main use case.
 
 The JWT contains the user id, role and workshop id. `JwtAuthGuard` verifies it on every request and
 puts the user on `request.user`; controllers read it with `@CurrentUser()`.
+
+### 5.2 Catalogue, orders and credit check (Phase 1)
+
+**Use cases:** browse and search the catalogue; manage products (supplier); keep a cart and place an
+order on credit with an available-credit preview; cancel a pending order (workshop); approve with
+an automatic credit check, or reject manually with a reason (supplier).
+
+| Endpoint | Access | Description |
+|----------|--------|-------------|
+| `GET /api/catalog/products?text&brand` | Logged in | Search; workshops see only active products |
+| `GET /api/catalog/products/:id` | Logged in | One product (404 for inactive products when asked by a workshop) |
+| `POST /api/catalog/products` | Supplier | Create a product (`unitPrice` in kuruş, SKU unique → 409) |
+| `PATCH /api/catalog/products/:id` | Supplier | Change name, brand, compatibility, price, active |
+| `GET /api/orders/credit-preview` | Workshop | Own limit, ledger balance, approved-not-delivered, exposure, available |
+| `POST /api/orders` | Workshop | Place an order (`{ lines: [{ productId, quantity }] }`); prices come from the catalogue |
+| `GET /api/orders?status&workshopId` | Logged in | Workshop: own orders only; supplier: all, filterable |
+| `GET /api/orders/:id` | Logged in | One order; 403 for another workshop's order |
+| `GET /api/orders/:id/credit-check` | Supplier | Dry-run of the credit rules (no lock, nothing saved) for the pending-orders screen |
+| `POST /api/orders/:id/approve` | Supplier | Credit-checked approval; a failed rule rejects the order with its reason |
+| `POST /api/orders/:id/reject` | Supplier | Manual rejection with `{ reason }` |
+| `POST /api/orders/:id/cancel` | Workshop | Cancel own pending order |
+
+**Domain classes:** `Order` and the order states (`orders/domain/`), the credit rules,
+`CreditCheckResult` and the overdue calculation (`credit/domain/`). Order lines store the unit price
+at order time, so later price changes do not affect existing orders.
+
+**Credit check (approval transaction):** `OrderService.decide()` runs inside one transaction:
+lock the workshop's `CreditAccount` row (`SELECT ... FOR UPDATE` in
+`credit/repositories/prisma-credit-account.repository.ts`), re-read the order, compute
+`exposure = ledger balance + approved orders not yet delivered`, run the rules, change the state,
+save the order with `creditCheckSnapshot` (limit, exposure, available, order total, overdue days,
+rule results), `policyVersion`, `decidedById`, `decidedAt`, and write the audit log. `save()` only
+updates the row if its status is still the one that was read, as a second guard against concurrent
+changes. `OrderApprovedEvent` / `OrderRejectedEvent` are published after the commit. The sequence
+diagram is `docs/uml/sequence-order-approval.puml`.
+
+**Data from Phase 2 modules:** the credit check needs the ledger balance and the open invoices. Phase
+1 added `PrismaLedgerEntryRepository` (`ledger/repositories/`) and `PrismaInvoiceRepository`
+(`invoicing/repositories/`) for the existing interfaces, and the ledger and invoicing modules export
+them. The invoice open amount used by `OverdueInvoiceRule` is calculated in
+`credit/domain/overdue.ts` (amount − allocations − received return credits).
+
+**Screens** (`apps/web/src/pages/`): `catalog/CatalogPage.tsx` (search, brand filter, add to cart),
+`orders/CartPage.tsx` (cart in `localStorage`, credit preview, place order),
+`orders/MyOrdersPage.tsx` (status, lines, rejection reason, cancel), `orders/PendingOrdersPage.tsx`
+(status filter, rule-by-rule credit check, approve, reject with reason), `catalog/ProductsPage.tsx`
+(create, edit, activate/deactivate).
