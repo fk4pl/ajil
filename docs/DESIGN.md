@@ -103,10 +103,10 @@ Key rules enforced by the schema:
 | Pattern | Where | Status |
 |---------|-------|--------|
 | Repository | `apps/api/src/*/repositories/*.repository.ts` | Interfaces in Phase 0, implementations per phase |
-| Observer | `apps/api/src/shared/events/domain-events.ts` | Event classes in Phase 0, listeners in Phases 2–5 |
+| Observer | `apps/api/src/shared/events/domain-events.ts`, `apps/api/src/notifications/listeners/` | Events in Phase 0; notification listener in Phase 2; more listeners in Phases 3–5 |
 | Strategy | `apps/api/src/credit/domain/` (credit rules); payment allocation | Credit rules done in Phase 1; allocation in Phase 3 |
 | State | `apps/api/src/orders/domain/` (order lifecycle) | Done in Phase 1 |
-| Factory | `LedgerEntryFactory` | Phase 2 |
+| Factory | `apps/api/src/ledger/domain/ledger-entry-factory.ts` | Done in Phase 2 |
 
 ### 3.1 Repository
 
@@ -119,14 +119,38 @@ Key rules enforced by the schema:
 - **Alternative:** Calling Prisma from services: less code, but services become hard to unit-test and
   tied to one ORM.
 
-### 3.2 Observer
+### 3.2 Observer *(events Phase 0, listener Phase 2)*
 
-- **Where:** Event classes in `apps/api/src/shared/events/domain-events.ts` (`OrderApprovedEvent`,
-  `OrderRejectedEvent`, `InvoiceIssuedEvent`, `PaymentRecordedEvent`, `ReturnReceivedEvent`), published
-  through `@nestjs/event-emitter`. Listeners (notifications, audit log) are added by the module owners.
-- **Why:** The service that approves an order should not know how notifications are sent or how the
-  audit log is written. New reactions to an event can be added without touching the publisher (Open/Closed).
-- **Alternative:** The order service calls the notification service directly: simpler, but tightly coupled.
+- **Where:**
+  - Subject / events: `apps/api/src/shared/events/domain-events.ts`. Each event is a class that
+    extends the abstract `DomainEvent` (`actorId`, `workshopId`, `occurredAt`); event names are
+    kept in the `DomainEvents` constant so publishers and listeners cannot drift apart. The
+    `EventEmitter2` of `@nestjs/event-emitter` delivers them.
+  - Publishers: `OrderService.decide()` publishes `OrderApprovedEvent` / `OrderRejectedEvent`, and
+    `OrderService.deliver()` publishes the `InvoiceIssuedEvent` that
+    `InvoicingService.issueForDelivery()` returns (`apps/api/src/orders/order.service.ts`).
+    Payments (Phase 3) and returns (Phase 4) publish `PaymentRecordedEvent` and `ReturnReceivedEvent`.
+  - Observer: `apps/api/src/notifications/listeners/domain-event-notification.listener.ts`
+    (`DomainEventNotificationListener`). Its `@OnEvent(...)` methods turn `ORDER_APPROVED`,
+    `ORDER_REJECTED` and `INVOICE_ISSUED` into a notification for every user of the workshop
+    (`NotificationRepository.createForWorkshopUsers`).
+  - Diagram: the `InvoiceIssued` step at the end of `docs/uml/sequence-delivery-invoice.puml`.
+- **Rules we follow:**
+  - Events are published **after** the transaction commits (D-20), so no listener ever reacts to a
+    change that was rolled back. The audit log is *not* a listener: it is written inside the
+    transaction, together with the change it describes.
+  - A listener never breaks the business action: `DomainEventNotificationListener.notify()` catches
+    and logs its own errors, because the order or invoice is already saved.
+  - The delivery uses `emitAsync` and waits for the listeners, so the invoice notification exists when
+    the HTTP response is sent; the approval keeps the fire-and-forget `emit` (D-27).
+- **Why:** The service that approves an order or issues an invoice should not know who is told about it
+  or how. The orders module has no dependency on the notifications module: adding the listener (or,
+  later, an e-mail listener or the dashboard cache) does not change a single line of the publishers
+  (Open/Closed). Each listener can be unit-tested by calling its method with an event object
+  (`domain-event-notification.listener.spec.ts`).
+- **Alternative:** `OrderService` calls a `NotificationService` directly after each action. Simpler to
+  follow, but orders would depend on notifications, every new reaction would edit the order service, and
+  a notification failure could fail the order use case.
 
 ### 3.3 Strategy: credit rules and payment allocation *(Phase 1, Phase 3)*
 
@@ -182,18 +206,42 @@ Key rules enforced by the schema:
 
 ### 3.5 Factory: `LedgerEntryFactory` *(Phase 2)*
 
-[TO BE COMPLETED BY MODULE OWNER]
+- **Where:**
+  - Factory: `apps/api/src/ledger/domain/ledger-entry-factory.ts`. One method per business event:
+    `invoice()` (type `INVOICE`, **+amount**, reference `INVOICE`), `payment()` (`PAYMENT`,
+    **−amount**, reference `PAYMENT`), `returnCredit()` (`RETURN_CREDIT`, **−amount**, reference
+    `RETURN`) and `reversal(original)` (`REVERSAL`, the **opposite sign** of the original, reference
+    `LEDGER_ENTRY`, `reversesEntryId` set).
+  - Product: `LedgerEntryDraft` (`ledger/domain/ledger-entry-draft.ts`), an unsaved entry with its
+    amount as `Money`. `LedgerEntryRepository.append(draft)` is the only way to save an entry, and it
+    takes a draft, not raw database input.
+  - Client: `InvoicingService.issueForDelivery()` (`apps/api/src/invoicing/invoicing.service.ts`) calls
+    `ledgerEntries.invoice(...)`; payments and returns (Phases 3–4) will call `payment()` and
+    `returnCredit()`. `LedgerModule` provides and exports the factory.
+- **How it prevents mistakes:** callers always pass a **positive** amount and choose the method that
+  names what happened; they never write a sign. The factory rejects zero and negative amounts
+  (`INVALID_LEDGER_AMOUNT`), so a caller cannot flip the sign by accident. A reversal always adds up to
+  zero with the original entry, which keeps the ledger append-only: a mistake is corrected with a new
+  entry, never by editing the old one. `ledger-entry-factory.spec.ts` checks each sign and reference.
+- **Why:** The balance is `SUM(amount)` (rule 3), so one wrong sign silently breaks every balance, credit
+  check and statement. Putting the sign rule in one small class means it is written, reviewed and tested
+  in exactly one place, and three modules (invoicing, payments, returns) share it.
+- **Alternative:** Each service builds its `LedgerEntry` row itself (`{ type: 'PAYMENT', amount:
+  -payment.amount, ... }`). Less code at first, but the sign convention would be repeated in three
+  modules owned by different people, and a mistake would only show up as a wrong balance. A subclass per
+  entry type was also possible, but the entries differ only in data, not in behaviour, so one factory
+  with four methods is simpler.
 
 ## 4. OOP and SOLID in the code
 
 | Principle | Where | How |
 |-----------|-------|-----|
-| Encapsulation | `apps/api/src/shared/domain/money.ts`, `apps/api/src/orders/domain/order.ts` | `Money`: private constructor and field, immutable, arithmetic inside the class. `Order`: private state, changed only through `approve`/`reject`/`cancel`/`markDelivered` |
-| Single Responsibility | `auth/auth.service.ts`, `auth/password/bcrypt-password-hasher.ts`, `catalog/catalog.service.ts`, `orders/order.service.ts`, `credit/credit-approval.service.ts` | Login, hashing, catalogue, order use cases and the credit check are separate classes; each credit rule checks one thing |
-| Open/Closed | `shared/events/domain-events.ts`, `credit/credit.module.ts` | New listeners without changing publishers; a new credit rule is a new `CreditRule` class added to the `CREDIT_RULES` list |
+| Encapsulation | `apps/api/src/shared/domain/money.ts`, `apps/api/src/orders/domain/order.ts`, `apps/api/src/invoicing/domain/invoice.ts` | `Money`: private constructor and field, immutable, arithmetic inside the class. `Order`: private state, changed only through `approve`/`reject`/`cancel`/`markDelivered`. `Invoice`: open amount and status are calculated inside the class and cannot be set from outside |
+| Single Responsibility | `auth/auth.service.ts`, `auth/password/bcrypt-password-hasher.ts`, `catalog/catalog.service.ts`, `orders/order.service.ts`, `credit/credit-approval.service.ts`, `invoicing/invoicing.service.ts`, `ledger/ledger.service.ts`, `ledger/domain/ledger-entry-factory.ts` | Login, hashing, catalogue, order use cases, the credit check, invoicing, the statement and building ledger entries are separate classes; each credit rule checks one thing |
+| Open/Closed | `shared/events/domain-events.ts`, `notifications/listeners/domain-event-notification.listener.ts`, `credit/credit.module.ts` | The notification listener was added without changing `OrderService`; a new credit rule is a new `CreditRule` class added to the `CREDIT_RULES` list |
 | Liskov Substitution | `PrismaUserRepository` / fake in `auth.service.spec.ts`; fakes in `orders/order.service.spec.ts` | Any repository implementation can replace another; any `CreditRule` can stand in the rule list (`credit-approval.service.spec.ts` uses a custom rule) |
 | Interface Segregation | `*/repositories/*.repository.ts`, `auth/password/password-hasher.ts`, `credit/domain/credit-rule.ts` | Small interfaces, one per aggregate or concern; `CreditRule` has a single method |
-| Dependency Inversion | `auth/auth.module.ts`, `orders/orders.module.ts`, `credit/credit.module.ts` | Services depend on tokens (`USER_REPOSITORY`, `ORDER_REPOSITORY`, `CREDIT_RULES`, `TRANSACTION_RUNNER`, ...); concrete classes are bound in the module |
+| Dependency Inversion | `auth/auth.module.ts`, `orders/orders.module.ts`, `credit/credit.module.ts`, `invoicing/invoicing.module.ts` | Services depend on tokens (`USER_REPOSITORY`, `ORDER_REPOSITORY`, `CREDIT_RULES`, `INVOICE_REPOSITORY`, `DELIVERY_REPOSITORY`, `LEDGER_ENTRY_REPOSITORY`, `TRANSACTION_RUNNER`, ...); concrete classes are bound in the module. Invoicing defines the `DeliveredOrder` input it needs instead of importing the orders module |
 | Inheritance and polymorphism | `shared/events/domain-events.ts`, `shared/domain/domain-error.ts`, `orders/domain/order-state.ts` | Events extend the abstract `DomainEvent`; business errors extend `DomainError`; the five order states extend the abstract `OrderState` |
 
 ## 5. Module sections
@@ -250,11 +298,69 @@ diagram is `docs/uml/sequence-order-approval.puml`.
 **Data from Phase 2 modules:** the credit check needs the ledger balance and the open invoices. Phase
 1 added `PrismaLedgerEntryRepository` (`ledger/repositories/`) and `PrismaInvoiceRepository`
 (`invoicing/repositories/`) for the existing interfaces, and the ledger and invoicing modules export
-them. The invoice open amount used by `OverdueInvoiceRule` is calculated in
-`credit/domain/overdue.ts` (amount − allocations − received return credits).
+them. The invoice open amount used by `OverdueInvoiceRule` is calculated by the `Invoice` domain
+class of Phase 2 (`credit/domain/overdue.ts` calls `Invoice.overdueDays()`).
 
 **Screens** (`apps/web/src/pages/`): `catalog/CatalogPage.tsx` (search, brand filter, add to cart),
 `orders/CartPage.tsx` (cart in `localStorage`, credit preview, place order),
 `orders/MyOrdersPage.tsx` (status, lines, rejection reason, cancel), `orders/PendingOrdersPage.tsx`
 (status filter, rule-by-rule credit check, approve, reject with reason), `catalog/ProductsPage.tsx`
 (create, edit, activate/deactivate).
+
+### 5.3 Delivery, invoicing and ledger (Phase 2)
+
+**Use cases:** record the delivery of an approved order, which automatically issues the invoice and
+adds its ledger entry (supplier); list invoices with their derived status (both roles); view the account
+statement with a running balance (workshop, or supplier for any workshop).
+
+| Endpoint | Access | Description |
+|----------|--------|-------------|
+| `POST /api/orders/:id/deliver` | Supplier | `{ deliveredAt?, note? }`. Order → `DELIVERED`, creates `Delivery`, `Invoice` and the `INVOICE` ledger entry. 409 unless the order is `APPROVED`; 422 for a delivery date in the future or before the approval |
+| `GET /api/invoices?status&workshopId` | Logged in | Workshop: own invoices only; supplier: all, filterable. `status` is the derived status |
+| `GET /api/invoices/:id` | Logged in | One invoice with lines, paid, returned and open amount; 403 for another workshop's invoice |
+| `GET /api/ledger/statement?workshopId` | Logged in | Workshop: own statement (403 for another workshop); supplier: `workshopId` required (400 otherwise) |
+
+**Why the delivery endpoint is in the orders module:** delivering is a transition of the order (State
+pattern), like approve and reject. `OrderService.deliver()` owns the transaction and calls
+`InvoicingService.issueForDelivery()` for the invoicing part. If invoicing imported the orders module
+instead, the modules would form a cycle (orders → credit → invoicing → orders), see D-23.
+
+**Delivery transaction** (`OrderService.deliver()`, sequence diagram
+`docs/uml/sequence-delivery-invoice.puml`):
+
+1. Lock the workshop's `CreditAccount` row (same lock as the approval) and read `paymentTermDays`.
+2. Re-read the order and call `order.markDelivered(deliveredAt)`: `ApprovedState.deliver()` is the only
+   state that allows it; every other state throws `IllegalOrderTransitionError` (409).
+3. Save the order (with the status guard from Phase 1).
+4. `InvoicingService.issueForDelivery()`: save the `Delivery`; take the next number
+   (`nextInvoiceNumber`, `INV-00001` …); `dueDate = Invoice.dueDateFor(deliveredAt, paymentTermDays)`;
+   save the invoice with lines copied from the order (prices at order time); build the entry with
+   `LedgerEntryFactory.invoice()` (+amount) and append it; write the `INVOICE_ISSUED` audit record.
+5. Write the `ORDER_DELIVERED` audit record; commit.
+6. After the commit, publish `InvoiceIssuedEvent`; the notification listener tells the workshop.
+
+The credit exposure does not change on delivery: the amount leaves "approved, not delivered" and enters
+the ledger balance in the same transaction.
+
+**Domain classes:**
+
+- `invoicing/domain/invoice.ts`: `Invoice` read model. `openAmount = amount − payment allocations −
+  credits of RECEIVED returns`, never below zero (an excess return is workshop credit in the ledger).
+  `status(now)`: `PAID` if nothing is open, otherwise `OVERDUE` after the due date, otherwise
+  `PARTIALLY_PAID` if something was settled, otherwise `OPEN`. Nothing is stored (rule: derived status).
+  `dueDateFor()` fixes the due date once, at issue time, so later term or policy changes are not
+  retroactive.
+- `invoicing/domain/invoice-number.ts`: sequential, zero-padded invoice numbers.
+- `ledger/domain/ledger-entry-factory.ts`: the Factory pattern (section 3.5).
+- `ledger/domain/statement.ts`: `Statement` orders the entries by date and computes the running
+  balance, total debit, total credit and closing balance (= `SUM(amount)`, the same value the credit
+  check uses).
+
+**Repositories:** `InvoiceRepository` (extended: `findMany`, `findLatestNumber`, `create`),
+`DeliveryRepository` (new), `LedgerEntryRepository.append(draft)`, and `NotificationRepository`
+(`createForWorkshopUsers` for the listener; Phase 5 builds the notification screens on it).
+
+**Screens** (`apps/web/src/pages/`): `invoicing/DeliveriesPage.tsx` (supplier: approved orders with
+"Record delivery", optional date and note; all invoices with status), `invoicing/MyInvoicesPage.tsx`
+(workshop: status filter, open total, lines, paid and returned amounts), `ledger/StatementPage.tsx`
+(workshop: date, description, debit, credit, running balance, totals, current balance).
