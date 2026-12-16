@@ -3,6 +3,7 @@ import {
   InvoiceIssuedEvent,
   OrderApprovedEvent,
   OrderRejectedEvent,
+  PaymentRecordedEvent,
 } from '../../shared/events/domain-events';
 import type {
   NotificationRepository,
@@ -59,6 +60,26 @@ describe('DomainEventNotificationListener (Observer)', () => {
       message: 'Invoice INV-00042 (500.00 TRY) was issued, due on 2027-01-15.',
       relatedInvoiceId: 'inv-1',
     });
+  });
+
+  it('notifies the workshop of a recorded payment', async () => {
+    await listener.onPaymentRecorded(new PaymentRecordedEvent('s1', 'w1', 'pay-1', 250_000, 0));
+    expect(sent).toEqual([
+      {
+        workshopId: 'w1',
+        type: NotificationType.PAYMENT_RECORDED,
+        message: 'Your payment of 2500.00 TRY was recorded.',
+      },
+    ]);
+  });
+
+  it('tells the workshop how much of an overpayment was kept as credit', async () => {
+    await listener.onPaymentRecorded(
+      new PaymentRecordedEvent('s1', 'w1', 'pay-1', 400_000, 60_000),
+    );
+    expect(sent[0].message).toBe(
+      'Your payment of 4000.00 TRY was recorded. 600.00 TRY was kept as credit on your account.',
+    );
   });
 
   it('does not throw when saving the notification fails (the action is already committed)', async () => {
