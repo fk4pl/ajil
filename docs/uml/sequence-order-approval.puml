@@ -1,8 +1,58 @@
 @startuml sequence-order-approval
 title Ajil – Order approval with credit check (Phase 1)
-' [TO BE COMPLETED BY MODULE OWNER]
-note as N
-  This diagram is drawn by the module owner
-  during their phase.
+autonumber
+actor "Supplier staff" as Staff
+participant "OrdersController" as C
+participant "OrderService" as S
+participant "TransactionRunner" as TX
+participant "CreditApprovalService" as CA
+participant "CreditAccountRepository" as AR
+participant "OrderRepository" as OR
+collections "CreditRule[]\n(Strategy)" as R
+participant "Order\n(State)" as O
+participant "AuditLogRepository" as AL
+participant "EventEmitter2\n(Observer)" as EV
+database PostgreSQL as DB
+
+Staff -> C : POST /api/orders/:id/approve
+note right of C : JwtAuthGuard + RolesGuard\n(SUPPLIER_ADMIN / SUPPLIER_STAFF)
+C -> S : approve(user, id)
+S -> OR : findById(id)
+OR --> S : order (workshopId)
+S -> TX : run(work)
+activate TX
+TX -> CA : lockAccount(workshopId, tx)
+CA -> AR : lockByWorkshopId(workshopId, tx)
+AR -> DB : SELECT ... FROM "CreditAccount"\nWHERE "workshopId" = $1 FOR UPDATE
+note right of DB
+  A second approval for the same
+  workshop waits here until this
+  transaction commits.
 end note
+TX -> OR : findById(id, tx)  (fresh read after the lock)
+TX -> O : Order.restore(record)
+TX -> OR : sumApprovedNotDelivered(workshopId, tx)
+TX -> CA : check({workshopId, orderTotal, approvedNotDelivered}, tx)
+CA -> CA : buildContext: account, active policy,\nledger balance, overdue invoices
+loop for each rule (AccountStatus, OverdueInvoice, CreditLimit)
+  CA -> R : evaluate(context)
+  R --> CA : RuleResult {rule, passed, message}
+end
+CA --> TX : CreditCheckResult (approved?, snapshot)
+alt every rule passed
+  TX -> O : approve(decision)
+  O -> O : PendingApprovalState.approve()\n→ ApprovedState
+else a rule failed
+  TX -> O : reject(firstFailure.message, decision)
+  O -> O : PendingApprovalState.reject()\n→ RejectedState
+end
+note right of O : Any other state throws\nIllegalOrderTransitionError (409)
+TX -> OR : save(order, previousStatus, tx)\n(status, snapshot, policyVersion, decidedBy)
+TX -> AL : record(ORDER_APPROVED / ORDER_REJECTED, tx)
+TX -> DB : COMMIT (row lock released)
+deactivate TX
+S -> EV : emit(order.approved / order.rejected)
+note right of EV : Listeners (notifications, ...)\nare added in later phases
+S --> C : OrderView
+C --> Staff : 200 { status, rejectionReason, creditCheckSnapshot, ... }
 @enduml
