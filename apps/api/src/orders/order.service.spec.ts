@@ -4,11 +4,12 @@ import { OrderStatus, Role, WorkshopStatus, type Product } from '@prisma/client'
 import type { ProductRepository } from '../catalog/repositories/product.repository';
 import type { AuthUser } from '../common/auth/auth-user';
 import type { CreditApprovalService, CreditCheckInput } from '../credit/credit-approval.service';
+import type { DeliveredOrder, InvoicingService } from '../invoicing/invoicing.service';
 import { CreditCheckResult } from '../credit/domain/credit-check-result';
 import type { RuleResult } from '../credit/domain/credit-rule';
 import type { AuditLogRepository, AuditRecord } from '../shared/audit/audit-log.repository';
 import { Money } from '../shared/domain/money';
-import { DomainEvents } from '../shared/events/domain-events';
+import { DomainEvents, InvoiceIssuedEvent } from '../shared/events/domain-events';
 import type {
   TransactionClient,
   TransactionRunner,
@@ -123,7 +124,10 @@ function creditStub(rules: RuleResult[]) {
   const calls: CreditCheckInput[] = [];
   const locked: string[] = [];
   const stub = {
-    lockAccount: async (workshopId: string) => void locked.push(workshopId),
+    lockAccount: async (workshopId: string) => {
+      locked.push(workshopId);
+      return { workshopId, paymentTermDays: 30 };
+    },
     check: async (input: CreditCheckInput) => {
       calls.push(input);
       const context = {
@@ -149,11 +153,30 @@ describe('OrderService', () => {
   let orders: FakeOrderRepository;
   let audit: AuditRecord[];
   let emitted: { name: string; event: unknown }[];
+  let delivered: DeliveredOrder[];
 
   function service(rules: RuleResult[] = PASS) {
     const credit = creditStub(rules);
     const auditRepo: AuditLogRepository = { record: async (entry) => void audit.push(entry) };
-    const events = { emit: (name: string, event: unknown) => emitted.push({ name, event }) };
+    const events = {
+      emit: (name: string, event: unknown) => emitted.push({ name, event }),
+      emitAsync: async (name: string, event: unknown) => [emitted.push({ name, event })],
+    };
+    /** Stands in for invoicing: remembers what it was asked to invoice. */
+    const invoicing = {
+      issueForDelivery: async (order: DeliveredOrder) => {
+        delivered.push(order);
+        const amount = order.lines.reduce((sum, l) => sum + l.lineTotal.toKurus(), 0);
+        return new InvoiceIssuedEvent(
+          order.deliveredById,
+          order.workshopId,
+          'inv-1',
+          'INV-00001',
+          amount,
+          new Date(),
+        );
+      },
+    };
     const svc = new OrderService(
       orders,
       new FakeProducts([
@@ -165,6 +188,7 @@ describe('OrderService', () => {
       fakeTransactions,
       auditRepo,
       events as unknown as EventEmitter2,
+      invoicing as unknown as InvoicingService,
     );
     return { svc, credit };
   }
@@ -181,6 +205,7 @@ describe('OrderService', () => {
     orders = new FakeOrderRepository();
     audit = [];
     emitted = [];
+    delivered = [];
   });
 
   describe('placing an order', () => {
@@ -325,6 +350,86 @@ describe('OrderService', () => {
       const placed = await place(svc);
       await expect(svc.get(otherWorkshop, placed.id)).rejects.toThrow(ForbiddenException);
       await expect(svc.get(staff, placed.id)).resolves.toMatchObject({ id: placed.id });
+    });
+  });
+
+  describe('delivery', () => {
+    async function approvedOrder(svc: OrderService) {
+      const placed = await place(svc);
+      await svc.approve(staff, placed.id);
+      emitted = [];
+      return placed;
+    }
+
+    it('marks an approved order DELIVERED and asks invoicing for the invoice', async () => {
+      const { svc, credit } = service(PASS);
+      const placed = await approvedOrder(svc);
+      const view = await svc.deliver(staff, placed.id, { note: 'Front desk' });
+
+      expect(view.status).toBe('DELIVERED');
+      expect(credit.locked.at(-1)).toBe('w1');
+      expect(delivered).toHaveLength(1);
+      expect(delivered[0]).toMatchObject({
+        orderId: placed.id,
+        workshopId: 'w1',
+        deliveredById: 's1',
+        note: 'Front desk',
+        paymentTermDays: 30,
+      });
+      expect(delivered[0].lines).toHaveLength(2);
+    });
+
+    it('publishes InvoiceIssued after the transaction and audits the delivery', async () => {
+      const { svc } = service(PASS);
+      const placed = await approvedOrder(svc);
+      await svc.deliver(staff, placed.id, {});
+      expect(emitted).toEqual([
+        {
+          name: DomainEvents.INVOICE_ISSUED,
+          event: expect.objectContaining({ invoiceId: 'inv-1', amount: 22_500 }),
+        },
+      ]);
+      expect(audit.at(-1)).toMatchObject({ action: 'ORDER_DELIVERED', entityId: placed.id });
+    });
+
+    it('no longer counts a delivered order as approved but not delivered', async () => {
+      const { svc } = service(PASS);
+      const placed = await approvedOrder(svc);
+      expect(await orders.sumApprovedNotDelivered('w1')).toBe(22_500);
+      await svc.deliver(staff, placed.id, {});
+      expect(await orders.sumApprovedNotDelivered('w1')).toBe(0);
+    });
+
+    it('refuses to deliver a rejected order (409) and issues no invoice', async () => {
+      const { svc } = service(FAIL);
+      const placed = await place(svc);
+      await svc.approve(staff, placed.id); // rejected by the credit check
+      await expect(svc.deliver(staff, placed.id, {})).rejects.toThrow(IllegalOrderTransitionError);
+      expect(delivered).toHaveLength(0);
+      expect(emitted.filter((e) => e.name === DomainEvents.INVOICE_ISSUED)).toHaveLength(0);
+    });
+
+    it('refuses to deliver a pending order or the same order twice', async () => {
+      const { svc } = service(PASS);
+      const pending = await place(svc);
+      await expect(svc.deliver(staff, pending.id, {})).rejects.toMatchObject({ statusCode: 409 });
+
+      const placed = await approvedOrder(svc);
+      await svc.deliver(staff, placed.id, {});
+      await expect(svc.deliver(staff, placed.id, {})).rejects.toMatchObject({
+        code: 'ILLEGAL_ORDER_TRANSITION',
+      });
+      expect(delivered).toHaveLength(1);
+    });
+
+    it('refuses a delivery date in the future', async () => {
+      const { svc } = service(PASS);
+      const placed = await approvedOrder(svc);
+      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      await expect(svc.deliver(staff, placed.id, { deliveredAt: tomorrow })).rejects.toMatchObject({
+        code: 'INVALID_DELIVERY_DATE',
+      });
+      expect(delivered).toHaveLength(0);
     });
   });
 });

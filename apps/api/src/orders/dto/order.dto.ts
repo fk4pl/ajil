@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsDate,
   IsEnum,
   IsInt,
   IsOptional,
@@ -50,4 +51,18 @@ export class OrderQueryDto {
   @IsOptional()
   @IsUUID()
   workshopId?: string;
+}
+
+export class DeliverOrderDto {
+  /** When the goods were handed over; defaults to now. Must not be in the future. */
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  deliveredAt?: Date;
+
+  @IsOptional()
+  @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Length(0, 500)
+  note?: string;
 }

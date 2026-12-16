@@ -24,6 +24,8 @@ const decision: OrderDecision = {
   policyVersion: 1,
 };
 
+const afterApproval = new Date('2026-12-17T09:00:00Z');
+
 function newOrder(): Order {
   return Order.place({
     workshopId: 'w1',
@@ -136,8 +138,25 @@ describe('Order', () => {
     it('can be delivered after approval', () => {
       const order = newOrder();
       order.approve(decision);
-      order.markDelivered();
+      order.markDelivered(afterApproval, afterApproval);
       expect(order.status).toBe(OrderStatus.DELIVERED);
+    });
+
+    it('refuses a delivery date in the future and stays APPROVED', () => {
+      const order = newOrder();
+      order.approve(decision);
+      const tomorrow = new Date(afterApproval.getTime() + 24 * 60 * 60 * 1000);
+      expect(() => order.markDelivered(tomorrow, afterApproval)).toThrow(DomainError);
+      expect(order.status).toBe(OrderStatus.APPROVED);
+    });
+
+    it('refuses a delivery date before the approval', () => {
+      const order = newOrder();
+      order.approve(decision);
+      const beforeApproval = new Date('2026-12-15T10:00:00Z');
+      expect(() => order.markDelivered(beforeApproval, afterApproval)).toThrow(
+        expect.objectContaining({ code: 'INVALID_DELIVERY_DATE' }),
+      );
     });
   });
 

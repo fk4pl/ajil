@@ -175,8 +175,21 @@ export class Order {
     this._cancelledAt = at;
   }
 
-  /** Called when the delivery is recorded (Phase 2). */
-  markDelivered(): void {
-    this.state = this.state.deliver();
+  /**
+   * Called when the delivery is recorded (Phase 2). The delivery date may be
+   * entered afterwards, but it cannot be in the future or before the approval.
+   */
+  markDelivered(at: Date = new Date(), now: Date = new Date()): void {
+    const next = this.state.deliver(); // throws unless APPROVED
+    if (at.getTime() > now.getTime()) {
+      throw new DomainError('INVALID_DELIVERY_DATE', 'The delivery date cannot be in the future.');
+    }
+    if (this._decision && at.getTime() < this._decision.decidedAt.getTime()) {
+      throw new DomainError(
+        'INVALID_DELIVERY_DATE',
+        'The delivery date cannot be before the order was approved.',
+      );
+    }
+    this.state = next;
   }
 }

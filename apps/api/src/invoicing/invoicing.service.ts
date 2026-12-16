@@ -23,7 +23,7 @@ import { INVOICE_REPOSITORY, type InvoiceRepository } from './repositories/invoi
 export interface DeliveredOrder {
   orderId: string;
   workshopId: string;
-  lines: { productId: string; quantity: number; unitPrice: Money; lineTotal: Money }[];
+  lines: readonly { productId: string; quantity: number; unitPrice: Money; lineTotal: Money }[];
   deliveredAt: Date;
   deliveredById: string;
   note: string | null;
