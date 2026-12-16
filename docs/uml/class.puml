@@ -1,7 +1,7 @@
 @startuml class
 title Ajil – Class diagram (domain and pattern classes)
-' Phase 0 and Phase 1 classes. Module owners add their classes (allocation
-' strategy, LedgerEntryFactory, ...) in their phase.
+' Phase 0, 1 and 2 classes. Module owners add their classes (allocation
+' strategy, ...) in their phase.
 skinparam classAttributeIconSize 0
 hide empty members
 
@@ -92,16 +92,27 @@ package "Repository interfaces" {
   interface CreditPolicyRepository {
     + findActive(at, tx?)
   }
-  interface InvoiceRepository
+  interface InvoiceRepository {
+    + findByWorkshop(workshopId, tx?)
+    + findMany(filter)
+    + findLatestNumber(tx?)
+    + create(invoice, tx?)
+  }
+  interface DeliveryRepository {
+    + create(delivery, tx?)
+  }
   interface LedgerEntryRepository {
-    + append(entry, tx?)
+    + append(draft: LedgerEntryDraft, tx?)
     + balanceOf(workshopId, tx?)
+    + findByWorkshop(workshopId)
   }
   interface PaymentRepository
   interface ReturnRepository {
     + returnedQuantity(invoiceLineId, tx?)
   }
-  interface NotificationRepository
+  interface NotificationRepository {
+    + createForWorkshopUsers(notification, tx?)
+  }
   interface AuditLogRepository {
     + record(entry, tx?)
   }
@@ -124,6 +135,78 @@ package "auth" {
   PasswordHasher <|.. BcryptPasswordHasher
   AuthService --> UserRepository : <<inject USER_REPOSITORY>>
   AuthService --> PasswordHasher : <<inject PASSWORD_HASHER>>
+}
+
+package "ledger (Factory)" {
+  class LedgerEntryFactory <<factory>> {
+    + invoice(input): LedgerEntryDraft
+    + payment(input): LedgerEntryDraft
+    + returnCredit(input): LedgerEntryDraft
+    + reversal(original, input): LedgerEntryDraft
+    - build(input, type, referenceType, sign)
+  }
+  class LedgerEntryDraft <<product>> {
+    + workshopId
+    + type: LedgerEntryType
+    + amount: Money  (debit +, credit −)
+    + referenceType, referenceId
+    + reversesEntryId
+    + description, createdById
+  }
+  class Statement {
+    + rows: StatementRow[]
+    + totalDebit: Money
+    + totalCredit: Money
+    + closingBalance: Money
+  }
+  class LedgerService {
+    + statement(user, workshopId?)
+  }
+  LedgerEntryFactory ..> LedgerEntryDraft : creates
+  LedgerEntryFactory ..> DomainError : throws for amount <= 0
+  LedgerEntryDraft ..> Money
+  LedgerEntryRepository ..> LedgerEntryDraft : append
+  LedgerService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
+  LedgerService ..> Statement : creates
+}
+
+package "invoicing" {
+  class Invoice <<read model>> {
+    + amount: Money
+    + paidAmount: Money
+    + returnedAmount: Money
+    + openAmount: Money
+    + {static} from(data): Invoice
+    + {static} dueDateFor(issueDate, termDays): Date
+    + status(now): InvoiceStatus
+    + isOverdue(now): boolean
+    + overdueDays(now): number
+  }
+  enum InvoiceStatus {
+    OPEN
+    PARTIALLY_PAID
+    PAID
+    OVERDUE
+  }
+  class DeliveredOrder <<interface>> {
+    + orderId, workshopId, lines
+    + deliveredAt, deliveredById, note
+    + paymentTermDays
+  }
+  class InvoicingService {
+    + issueForDelivery(order: DeliveredOrder, tx): InvoiceIssuedEvent
+    + list(user, query)
+    + get(user, id)
+  }
+  Invoice ..> InvoiceStatus
+  Invoice ..> Money
+  InvoicingService ..> DeliveredOrder
+  InvoicingService ..> Invoice
+  InvoicingService --> InvoiceRepository : <<inject INVOICE_REPOSITORY>>
+  InvoicingService --> DeliveryRepository : <<inject DELIVERY_REPOSITORY>>
+  InvoicingService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
+  InvoicingService --> LedgerEntryFactory : uses
+  InvoicingService ..> InvoiceIssuedEvent : creates
 }
 
 package "credit (Strategy)" {
@@ -170,6 +253,7 @@ package "credit (Strategy)" {
   CreditApprovalService --> CreditPolicyRepository
   CreditApprovalService --> LedgerEntryRepository
   CreditApprovalService --> InvoiceRepository
+  CreditApprovalService ..> Invoice : overdue days
 }
 
 package "orders (State)" {
@@ -197,13 +281,14 @@ package "orders (State)" {
     + approve(decision)
     + reject(reason, decision)
     + cancel(at)
-    + markDelivered()
+    + markDelivered(at, now)
   }
   class OrderService {
     + place(user, dto)
     + approve(user, id)
     + reject(user, id, reason)
     + cancel(user, id)
+    + deliver(user, id, dto)
     + creditPreview(user)
   }
   OrderState <|-- PendingApprovalState
@@ -222,5 +307,20 @@ package "orders (State)" {
   OrderService --> TransactionRunner
   OrderService ..> OrderApprovedEvent : publishes
   OrderService ..> OrderRejectedEvent : publishes
+  OrderService --> InvoicingService : deliver() calls\nissueForDelivery()
+  OrderService ..> InvoiceIssuedEvent : publishes
+}
+
+package "notifications (Observer)" {
+  class DomainEventNotificationListener <<observer>> {
+    + onOrderApproved(event) <<OnEvent order.approved>>
+    + onOrderRejected(event) <<OnEvent order.rejected>>
+    + onInvoiceIssued(event) <<OnEvent invoice.issued>>
+    - notify(notification)
+  }
+  DomainEventNotificationListener ..> OrderApprovedEvent : observes
+  DomainEventNotificationListener ..> OrderRejectedEvent : observes
+  DomainEventNotificationListener ..> InvoiceIssuedEvent : observes
+  DomainEventNotificationListener --> NotificationRepository : <<inject NOTIFICATION_REPOSITORY>>
 }
 @enduml
