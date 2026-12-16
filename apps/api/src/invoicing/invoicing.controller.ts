@@ -1,13 +1,26 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import type { AuthUser } from '../common/auth/auth-user';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { InvoiceQueryDto } from './dto/invoice.dto';
+import type { InvoiceView } from './invoice-view';
+import { InvoicingService } from './invoicing.service';
 
 /**
- * Placeholder controller created in Phase 0. The module owner (Phase 2: delivery, invoicing and ledger)
- * replaces the status endpoint with the real ones.
+ * HTTP only. Open to every logged-in role; InvoicingService limits workshop
+ * users to their own invoices. Invoices are created by recording a delivery
+ * (POST /orders/:id/deliver), never directly.
  */
-@Controller('invoicing')
+@Controller('invoices')
 export class InvoicingController {
-  @Get('status')
-  status(): { module: string; implemented: boolean } {
-    return { module: 'invoicing', implemented: false };
+  constructor(private readonly invoicing: InvoicingService) {}
+
+  @Get()
+  list(@CurrentUser() user: AuthUser, @Query() query: InvoiceQueryDto): Promise<InvoiceView[]> {
+    return this.invoicing.list(user, query);
+  }
+
+  @Get(':id')
+  get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<InvoiceView> {
+    return this.invoicing.get(user, id);
   }
 }
