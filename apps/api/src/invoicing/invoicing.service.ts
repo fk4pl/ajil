@@ -1,4 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Role } from '@prisma/client';
+import type { AuthUser } from '../common/auth/auth-user';
+import { assertCanAccessWorkshop } from '../common/auth/workshop-access';
 import { LedgerEntryFactory } from '../ledger/domain/ledger-entry-factory';
 import {
   LEDGER_ENTRY_REPOSITORY,
@@ -8,11 +11,14 @@ import {
   AUDIT_LOG_REPOSITORY,
   type AuditLogRepository,
 } from '../shared/audit/audit-log.repository';
+import { DomainError } from '../shared/domain/domain-error';
 import { Money } from '../shared/domain/money';
 import { InvoiceIssuedEvent } from '../shared/events/domain-events';
 import type { TransactionClient } from '../shared/persistence/transaction-runner';
 import { Invoice } from './domain/invoice';
 import { nextInvoiceNumber } from './domain/invoice-number';
+import type { InvoiceQueryDto } from './dto/invoice.dto';
+import { toInvoiceView, type InvoiceView } from './invoice-view';
 import { DELIVERY_REPOSITORY, type DeliveryRepository } from './repositories/delivery.repository';
 import { INVOICE_REPOSITORY, type InvoiceRepository } from './repositories/invoice.repository';
 
@@ -116,4 +122,27 @@ export class InvoicingService {
       dueDate,
     );
   }
+
+  /** Workshop users always get their own invoices; supplier users may filter by workshop. */
+  async list(user: AuthUser, query: InvoiceQueryDto, now = new Date()): Promise<InvoiceView[]> {
+    const workshopId = user.role === Role.WORKSHOP ? ownWorkshopId(user) : query.workshopId;
+    const records = await this.invoices.findMany({ workshopId });
+    const views = records.map((record) => toInvoiceView(record, now));
+    return query.status ? views.filter((view) => view.status === query.status) : views;
+  }
+
+  async get(user: AuthUser, id: string, now = new Date()): Promise<InvoiceView> {
+    const record = await this.invoices.findById(id);
+    if (!record) throw new DomainError('INVOICE_NOT_FOUND', 'Invoice not found.', 404);
+    assertCanAccessWorkshop(user, record.workshopId);
+    return toInvoiceView(record, now);
+  }
+}
+
+/** A workshop user without a workshop is a data error; never show all invoices. */
+function ownWorkshopId(user: AuthUser): string {
+  if (!user.workshopId) {
+    throw new DomainError('NO_WORKSHOP', 'This user is not linked to a workshop.', 403);
+  }
+  return user.workshopId;
 }

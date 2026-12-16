@@ -1,4 +1,6 @@
-import { LedgerEntryType, LedgerReferenceType } from '@prisma/client';
+import { ForbiddenException } from '@nestjs/common';
+import { LedgerEntryType, LedgerReferenceType, Role } from '@prisma/client';
+import type { AuthUser } from '../common/auth/auth-user';
 import { LedgerEntryFactory } from '../ledger/domain/ledger-entry-factory';
 import type { LedgerEntryDraft } from '../ledger/domain/ledger-entry-draft';
 import type { LedgerEntryRepository } from '../ledger/repositories/ledger-entry.repository';
@@ -8,7 +10,12 @@ import { InvoiceIssuedEvent } from '../shared/events/domain-events';
 import type { TransactionClient } from '../shared/persistence/transaction-runner';
 import { InvoicingService, type DeliveredOrder } from './invoicing.service';
 import type { DeliveryRepository, NewDelivery } from './repositories/delivery.repository';
-import type { InvoiceRepository, NewInvoice } from './repositories/invoice.repository';
+import type {
+  InvoiceFilter,
+  InvoiceForDisplay,
+  InvoiceRepository,
+  NewInvoice,
+} from './repositories/invoice.repository';
 
 /** Records what was saved, without a database. */
 class FakeInvoices implements Pick<InvoiceRepository, 'findLatestNumber' | 'create'> {
@@ -51,7 +58,7 @@ const order = (overrides: Partial<DeliveredOrder> = {}): DeliveredOrder => ({
   ...overrides,
 });
 
-describe('InvoicingService.issueForDelivery', () => {
+describe('InvoicingService issuing an invoice on delivery', () => {
   let invoices: FakeInvoices;
   let deliveries: NewDelivery[];
   let entries: LedgerEntryDraft[];
@@ -133,5 +140,92 @@ describe('InvoicingService.issueForDelivery', () => {
   it('uses the payment term it is given, so a later term change does not affect this invoice', async () => {
     await service.issueForDelivery(order({ paymentTermDays: 15 }), tx);
     expect(invoices.created[0].dueDate).toEqual(new Date('2026-12-25T08:00:00Z'));
+  });
+});
+
+describe('InvoicingService reading invoices', () => {
+  const now = new Date('2026-12-16T12:00:00Z');
+  const workshopUser: AuthUser = {
+    id: 'u1',
+    email: 'w@x',
+    name: 'W',
+    role: Role.WORKSHOP,
+    workshopId: 'w1',
+  };
+  const otherWorkshopUser: AuthUser = { ...workshopUser, id: 'u2', workshopId: 'w2' };
+  const staff: AuthUser = {
+    ...workshopUser,
+    id: 's1',
+    role: Role.SUPPLIER_STAFF,
+    workshopId: null,
+  };
+
+  const record = (id: string, workshopId: string, dueDate: Date, paid: number[] = []) =>
+    ({
+      id,
+      number: `INV-${id}`,
+      orderId: `o-${id}`,
+      workshopId,
+      issueDate: new Date('2026-11-01T00:00:00Z'),
+      dueDate,
+      amount: 10_000,
+      createdById: 's1',
+      createdAt: new Date('2026-11-01T00:00:00Z'),
+      workshop: { name: `Garage ${workshopId}` },
+      lines: [],
+      allocations: paid.map((amount, i) => ({
+        id: `a${i}`,
+        paymentId: 'p',
+        invoiceId: id,
+        amount,
+        createdAt: now,
+      })),
+      returns: [],
+    }) as unknown as InvoiceForDisplay;
+
+  const rows = [
+    record('1', 'w1', new Date('2026-12-01T00:00:00Z')), // overdue
+    record('2', 'w1', new Date('2027-01-01T00:00:00Z'), [4_000]), // partially paid
+    record('3', 'w2', new Date('2027-01-01T00:00:00Z')),
+  ];
+  const repo = {
+    findMany: async (filter: InvoiceFilter) =>
+      rows.filter((r) => !filter.workshopId || r.workshopId === filter.workshopId),
+    findById: async (id: string) => rows.find((r) => r.id === id) ?? null,
+  };
+  const service = new InvoicingService(
+    repo as unknown as InvoiceRepository,
+    {} as DeliveryRepository,
+    {} as LedgerEntryRepository,
+    new LedgerEntryFactory(),
+    {} as AuditLogRepository,
+  );
+
+  it("gives a workshop only its own invoices, even if it asks for another workshop's", async () => {
+    const list = await service.list(workshopUser, { workshopId: 'w2' }, now);
+    expect(list.map((i) => i.id)).toEqual(['1', '2']);
+  });
+
+  it('lets the supplier see all invoices or filter by workshop', async () => {
+    expect(await service.list(staff, {}, now)).toHaveLength(3);
+    expect((await service.list(staff, { workshopId: 'w2' }, now)).map((i) => i.id)).toEqual(['3']);
+  });
+
+  it('returns the derived status and open amount and filters by status', async () => {
+    const [overdue, partial] = await service.list(workshopUser, {}, now);
+    expect(overdue).toMatchObject({ status: 'OVERDUE', openAmount: 10_000, overdueDays: 15 });
+    expect(partial).toMatchObject({
+      status: 'PARTIALLY_PAID',
+      paidAmount: 4_000,
+      openAmount: 6_000,
+    });
+    const onlyOverdue = await service.list(workshopUser, { status: 'OVERDUE' }, now);
+    expect(onlyOverdue.map((i) => i.id)).toEqual(['1']);
+  });
+
+  it("returns 403 when a workshop opens another workshop's invoice and 404 for an unknown one", async () => {
+    await expect(service.get(otherWorkshopUser, '1', now)).rejects.toThrow(ForbiddenException);
+    await expect(service.get(staff, '1', now)).resolves.toMatchObject({ number: 'INV-1' });
+    await expect(service.get(workshopUser, 'nope', now)).rejects.toMatchObject({ statusCode: 404 });
   });
 });

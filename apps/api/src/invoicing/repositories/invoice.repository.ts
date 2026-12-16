@@ -13,7 +13,7 @@ export type InvoiceWithDetails = Invoice & {
 };
 
 /** An invoice with the names needed for display (product and workshop names). */
-export type InvoiceForDisplay = InvoiceWithDetails & {
+export type InvoiceForDisplay = Omit<InvoiceWithDetails, 'lines'> & {
   lines: (InvoiceLine & { product: { sku: string; name: string } })[];
   workshop: { name: string };
 };
