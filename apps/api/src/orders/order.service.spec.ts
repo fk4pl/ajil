@@ -5,6 +5,7 @@ import type { ProductRepository } from '../catalog/repositories/product.reposito
 import type { AuthUser } from '../common/auth/auth-user';
 import type { CreditApprovalService, CreditCheckInput } from '../credit/credit-approval.service';
 import type { DeliveredOrder, InvoicingService } from '../invoicing/invoicing.service';
+import type { PaymentService } from '../payments/payment.service';
 import { CreditCheckResult } from '../credit/domain/credit-check-result';
 import type { RuleResult } from '../credit/domain/credit-rule';
 import type { AuditLogRepository, AuditRecord } from '../shared/audit/audit-log.repository';
@@ -154,6 +155,8 @@ describe('OrderService', () => {
   let audit: AuditRecord[];
   let emitted: { name: string; event: unknown }[];
   let delivered: DeliveredOrder[];
+  /** Transactions seen by invoicing and by the advance step, in call order. */
+  let deliveryTx: { step: string; tx: TransactionClient; workshopId?: string }[];
 
   function service(rules: RuleResult[] = PASS) {
     const credit = creditStub(rules);
@@ -164,8 +167,9 @@ describe('OrderService', () => {
     };
     /** Stands in for invoicing: remembers what it was asked to invoice. */
     const invoicing = {
-      issueForDelivery: async (order: DeliveredOrder) => {
+      issueForDelivery: async (order: DeliveredOrder, tx: TransactionClient) => {
         delivered.push(order);
+        deliveryTx.push({ step: 'invoice', tx });
         const amount = order.lines.reduce((sum, l) => sum + l.lineTotal.toKurus(), 0);
         return new InvoiceIssuedEvent(
           order.deliveredById,
@@ -175,6 +179,12 @@ describe('OrderService', () => {
           amount,
           new Date(),
         );
+      },
+    };
+    /** Stands in for payments: remembers that the advance step ran, and where. */
+    const payments = {
+      applyAdvances: async (workshopId: string, _actorId: string, tx: TransactionClient) => {
+        deliveryTx.push({ step: 'advance', tx, workshopId });
       },
     };
     const svc = new OrderService(
@@ -189,6 +199,7 @@ describe('OrderService', () => {
       auditRepo,
       events as unknown as EventEmitter2,
       invoicing as unknown as InvoicingService,
+      payments as unknown as PaymentService,
     );
     return { svc, credit };
   }
@@ -206,6 +217,7 @@ describe('OrderService', () => {
     audit = [];
     emitted = [];
     delivered = [];
+    deliveryTx = [];
   });
 
   describe('placing an order', () => {
@@ -377,6 +389,24 @@ describe('OrderService', () => {
         paymentTermDays: 30,
       });
       expect(delivered[0].lines).toHaveLength(2);
+    });
+
+    it("applies the workshop's advance right after issuing the invoice, in the same transaction", async () => {
+      const { svc } = service(PASS);
+      const placed = await approvedOrder(svc);
+      await svc.deliver(staff, placed.id, {});
+
+      expect(deliveryTx.map((call) => call.step)).toEqual(['invoice', 'advance']);
+      expect(deliveryTx[1].workshopId).toBe('w1');
+      expect(deliveryTx[1].tx).toBe(deliveryTx[0].tx);
+    });
+
+    it('does not apply an advance when the delivery is refused', async () => {
+      const { svc } = service(FAIL);
+      const placed = await place(svc);
+      await svc.approve(staff, placed.id); // rejected by the credit check
+      await expect(svc.deliver(staff, placed.id, {})).rejects.toThrow(IllegalOrderTransitionError);
+      expect(deliveryTx).toHaveLength(0);
     });
 
     it('publishes InvoiceIssued after the transaction and audits the delivery', async () => {
