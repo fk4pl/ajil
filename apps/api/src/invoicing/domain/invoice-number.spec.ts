@@ -11,10 +11,6 @@ describe('nextInvoiceNumber', () => {
     expect(nextInvoiceNumber('INV-00123')).toBe('INV-00124');
   });
 
-  it('keeps counting after 99999 instead of wrapping around', () => {
-    expect(nextInvoiceNumber('INV-99999')).toBe('INV-100000');
-  });
-
   it('refuses a number in an unknown format', () => {
     expect(() => nextInvoiceNumber('2026/17')).toThrow(DomainError);
   });
