@@ -1,6 +1,6 @@
 # Test Report
 
-> Generated automatically by `npm run test:report` on 2026-12-16T09:17:38.539Z.
+> Generated automatically by `npm run test:report` on 2026-12-16T09:43:00.663Z.
 > Do not edit by hand: every row below comes from the JSON output of a real Jest run.
 
 ## Test strategy
@@ -17,15 +17,15 @@
 
 | Suite | Command | Total | Passed | Failed | Skipped |
 |-------|---------|-------|--------|--------|---------|
-| Unit tests | `jest --coverage` | 175 | 175 | 0 | 0 |
-| Integration tests | `jest --config ./test/jest-e2e.config.js --runInBand --coverage` | 82 | 82 | 0 | 0 |
+| Unit tests | `jest --coverage` | 201 | 201 | 0 | 0 |
+| Integration tests | `jest --config ./test/jest-e2e.config.js --runInBand --coverage` | 103 | 103 | 0 | 0 |
 
 ## Coverage summary
 
 | Suite | Statements | Branches | Functions | Lines |
 |-------|------------|----------|-----------|-------|
-| Unit tests | 63.0% | 42.9% | 63.3% | 65.3% |
-| Integration tests | 93.3% | 75.3% | 88.9% | 93.2% |
+| Unit tests | 64.8% | 43.4% | 62.8% | 66.9% |
+| Integration tests | 94.3% | 75.5% | 91.7% | 94.6% |
 
 ## Test cases: unit tests
 
@@ -119,93 +119,119 @@
 | UT-086 | `src/notifications/listeners/domain-event-notification.listener.spec.ts` | DomainEventNotificationListener (Observer) › notifies the workshop when its order is approved | Unit | Test passes | Passed |
 | UT-087 | `src/notifications/listeners/domain-event-notification.listener.spec.ts` | DomainEventNotificationListener (Observer) › notifies the workshop with the reason when its order is rejected | Unit | Test passes | Passed |
 | UT-088 | `src/notifications/listeners/domain-event-notification.listener.spec.ts` | DomainEventNotificationListener (Observer) › notifies the workshop of a new invoice with its number, amount and due date | Unit | Test passes | Passed |
-| UT-089 | `src/notifications/listeners/domain-event-notification.listener.spec.ts` | DomainEventNotificationListener (Observer) › does not throw when saving the notification fails (the action is already committed) | Unit | Test passes | Passed |
-| UT-090 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from PENDING_APPROVAL › approve moves the order to APPROVED | Unit | Test passes | Passed |
-| UT-091 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from PENDING_APPROVAL › reject moves the order to REJECTED | Unit | Test passes | Passed |
-| UT-092 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from PENDING_APPROVAL › cancel moves the order to CANCELLED | Unit | Test passes | Passed |
-| UT-093 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from PENDING_APPROVAL › deliver is an illegal transition | Unit | Test passes | Passed |
-| UT-094 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from APPROVED › approve is an illegal transition | Unit | Test passes | Passed |
-| UT-095 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from APPROVED › reject is an illegal transition | Unit | Test passes | Passed |
-| UT-096 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from APPROVED › cancel is an illegal transition | Unit | Test passes | Passed |
-| UT-097 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from APPROVED › deliver moves the order to DELIVERED | Unit | Test passes | Passed |
-| UT-098 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from DELIVERED › approve is an illegal transition | Unit | Test passes | Passed |
-| UT-099 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from DELIVERED › reject is an illegal transition | Unit | Test passes | Passed |
-| UT-100 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from DELIVERED › cancel is an illegal transition | Unit | Test passes | Passed |
-| UT-101 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from DELIVERED › deliver is an illegal transition | Unit | Test passes | Passed |
-| UT-102 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from REJECTED › approve is an illegal transition | Unit | Test passes | Passed |
-| UT-103 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from REJECTED › reject is an illegal transition | Unit | Test passes | Passed |
-| UT-104 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from REJECTED › cancel is an illegal transition | Unit | Test passes | Passed |
-| UT-105 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from REJECTED › deliver is an illegal transition | Unit | Test passes | Passed |
-| UT-106 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from CANCELLED › approve is an illegal transition | Unit | Test passes | Passed |
-| UT-107 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from CANCELLED › reject is an illegal transition | Unit | Test passes | Passed |
-| UT-108 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from CANCELLED › cancel is an illegal transition | Unit | Test passes | Passed |
-| UT-109 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from CANCELLED › deliver is an illegal transition | Unit | Test passes | Passed |
-| UT-110 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › rebuilds a state object with the same status from the database value | Unit | Test passes | Passed |
-| UT-111 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › marks DELIVERED, REJECTED and CANCELLED as final states | Unit | Test passes | Passed |
-| UT-112 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › returns a meaningful 409 error when delivering a rejected order | Unit | Test passes | Passed |
-| UT-113 | `src/orders/domain/order.spec.ts` | Order › placing an order › starts as PENDING_APPROVAL with line totals and the order total in kuruş | Unit | Test passes | Passed |
-| UT-114 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects an empty order | Unit | Test passes | Passed |
-| UT-115 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects an inactive product | Unit | Test passes | Passed |
-| UT-116 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects quantity 0 | Unit | Test passes | Passed |
-| UT-117 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects quantity -1 | Unit | Test passes | Passed |
-| UT-118 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects quantity 1.5 | Unit | Test passes | Passed |
-| UT-119 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects the same product twice | Unit | Test passes | Passed |
-| UT-120 | `src/orders/domain/order.spec.ts` | Order › transitions › stores the decision and snapshot when approved | Unit | Test passes | Passed |
-| UT-121 | `src/orders/domain/order.spec.ts` | Order › transitions › stores the reason when rejected | Unit | Test passes | Passed |
-| UT-122 | `src/orders/domain/order.spec.ts` | Order › transitions › requires a rejection reason | Unit | Test passes | Passed |
-| UT-123 | `src/orders/domain/order.spec.ts` | Order › transitions › can be cancelled while pending | Unit | Test passes | Passed |
-| UT-124 | `src/orders/domain/order.spec.ts` | Order › transitions › cannot be cancelled after approval | Unit | Test passes | Passed |
-| UT-125 | `src/orders/domain/order.spec.ts` | Order › transitions › cannot be approved twice | Unit | Test passes | Passed |
-| UT-126 | `src/orders/domain/order.spec.ts` | Order › transitions › cannot deliver a rejected order and keeps its status | Unit | Test passes | Passed |
-| UT-127 | `src/orders/domain/order.spec.ts` | Order › transitions › can be delivered after approval | Unit | Test passes | Passed |
-| UT-128 | `src/orders/domain/order.spec.ts` | Order › transitions › refuses a delivery date in the future and stays APPROVED | Unit | Test passes | Passed |
-| UT-129 | `src/orders/domain/order.spec.ts` | Order › transitions › refuses a delivery date before the approval | Unit | Test passes | Passed |
-| UT-130 | `src/orders/domain/order.spec.ts` | Order › restoring from the database › rebuilds status, lines and decision | Unit | Test passes | Passed |
-| UT-131 | `src/orders/order.service.spec.ts` | OrderService › placing an order › creates a pending order for the user's workshop with current prices | Unit | Test passes | Passed |
-| UT-132 | `src/orders/order.service.spec.ts` | OrderService › placing an order › returns 404 for an unknown product | Unit | Test passes | Passed |
-| UT-133 | `src/orders/order.service.spec.ts` | OrderService › placing an order › refuses an inactive product | Unit | Test passes | Passed |
-| UT-134 | `src/orders/order.service.spec.ts` | OrderService › placing an order › does not let a supplier user place an order | Unit | Test passes | Passed |
-| UT-135 | `src/orders/order.service.spec.ts` | OrderService › approval › approves when the credit check passes, stores the snapshot and publishes OrderApproved | Unit | Test passes | Passed |
-| UT-136 | `src/orders/order.service.spec.ts` | OrderService › approval › rejects automatically with the failed rule as the reason | Unit | Test passes | Passed |
-| UT-137 | `src/orders/order.service.spec.ts` | OrderService › approval › counts other approved orders of the workshop in the exposure | Unit | Test passes | Passed |
-| UT-138 | `src/orders/order.service.spec.ts` | OrderService › approval › refuses to approve an order that is already rejected (409) | Unit | Test passes | Passed |
-| UT-139 | `src/orders/order.service.spec.ts` | OrderService › approval › returns 404 for an unknown order | Unit | Test passes | Passed |
-| UT-140 | `src/orders/order.service.spec.ts` | OrderService › manual rejection › rejects with the supplier's reason even if the credit check would pass | Unit | Test passes | Passed |
-| UT-141 | `src/orders/order.service.spec.ts` | OrderService › cancellation › lets the workshop cancel its pending order | Unit | Test passes | Passed |
-| UT-142 | `src/orders/order.service.spec.ts` | OrderService › cancellation › refuses to cancel an approved order | Unit | Test passes | Passed |
-| UT-143 | `src/orders/order.service.spec.ts` | OrderService › cancellation › refuses to cancel another workshop's order (403) | Unit | Test passes | Passed |
-| UT-144 | `src/orders/order.service.spec.ts` | OrderService › reading orders › gives a workshop only its own orders, even if it asks for another workshop | Unit | Test passes | Passed |
-| UT-145 | `src/orders/order.service.spec.ts` | OrderService › reading orders › lets the supplier filter by status | Unit | Test passes | Passed |
-| UT-146 | `src/orders/order.service.spec.ts` | OrderService › reading orders › returns 403 when a workshop opens another workshop's order | Unit | Test passes | Passed |
-| UT-147 | `src/orders/order.service.spec.ts` | OrderService › delivery › marks an approved order DELIVERED and asks invoicing for the invoice | Unit | Test passes | Passed |
-| UT-148 | `src/orders/order.service.spec.ts` | OrderService › delivery › publishes InvoiceIssued after the transaction and audits the delivery | Unit | Test passes | Passed |
-| UT-149 | `src/orders/order.service.spec.ts` | OrderService › delivery › no longer counts a delivered order as approved but not delivered | Unit | Test passes | Passed |
-| UT-150 | `src/orders/order.service.spec.ts` | OrderService › delivery › refuses to deliver a rejected order (409) and issues no invoice | Unit | Test passes | Passed |
-| UT-151 | `src/orders/order.service.spec.ts` | OrderService › delivery › refuses to deliver a pending order or the same order twice | Unit | Test passes | Passed |
-| UT-152 | `src/orders/order.service.spec.ts` | OrderService › delivery › refuses a delivery date in the future | Unit | Test passes | Passed |
-| UT-153 | `src/shared/domain/money.spec.ts` | Money › creation › creates money from an integer number of kuruş | Unit | Test passes | Passed |
-| UT-154 | `src/shared/domain/money.spec.ts` | Money › creation › creates money from lira and kuruş | Unit | Test passes | Passed |
-| UT-155 | `src/shared/domain/money.spec.ts` | Money › creation › rejects a fractional kuruş value | Unit | Test passes | Passed |
-| UT-156 | `src/shared/domain/money.spec.ts` | Money › creation › rejects NaN and Infinity | Unit | Test passes | Passed |
-| UT-157 | `src/shared/domain/money.spec.ts` | Money › creation › rejects kuruş outside 0-99 in fromLira | Unit | Test passes | Passed |
-| UT-158 | `src/shared/domain/money.spec.ts` | Money › arithmetic › adds and subtracts without floating point errors | Unit | Test passes | Passed |
-| UT-159 | `src/shared/domain/money.spec.ts` | Money › arithmetic › multiplies by an integer quantity | Unit | Test passes | Passed |
-| UT-160 | `src/shared/domain/money.spec.ts` | Money › arithmetic › rejects multiplying by a fractional quantity | Unit | Test passes | Passed |
-| UT-161 | `src/shared/domain/money.spec.ts` | Money › arithmetic › negates and takes the absolute value | Unit | Test passes | Passed |
-| UT-162 | `src/shared/domain/money.spec.ts` | Money › arithmetic › sums a list of amounts and returns zero for an empty list | Unit | Test passes | Passed |
-| UT-163 | `src/shared/domain/money.spec.ts` | Money › arithmetic › returns the smaller of two amounts | Unit | Test passes | Passed |
-| UT-164 | `src/shared/domain/money.spec.ts` | Money › immutability › does not change the original object when doing arithmetic | Unit | Test passes | Passed |
-| UT-165 | `src/shared/domain/money.spec.ts` | Money › immutability › treats negative zero as zero | Unit | Test passes | Passed |
-| UT-166 | `src/shared/domain/money.spec.ts` | Money › comparison › compares amounts | Unit | Test passes | Passed |
-| UT-167 | `src/shared/domain/money.spec.ts` | Money › comparison › reports the sign | Unit | Test passes | Passed |
-| UT-168 | `src/shared/domain/money.spec.ts` | Money › formatting › formats as lira with two decimals | Unit | Test passes | Passed |
-| UT-169 | `src/shared/domain/money.spec.ts` | Money › formatting › serialises to JSON as integer kuruş | Unit | Test passes | Passed |
-| UT-170 | `src/shared/events/domain-events.spec.ts` | Domain events › uses a unique name for every event | Unit | Test passes | Passed |
-| UT-171 | `src/shared/events/domain-events.spec.ts` | Domain events › carries the actor, workshop and time of the event | Unit | Test passes | Passed |
-| UT-172 | `src/shared/events/domain-events.spec.ts` | Domain events › creates every event type with its specific data | Unit | Test passes | Passed |
-| UT-173 | `test/test-env.spec.ts` | Integration test database guard › accepts a DATABASE_URL that points to ajil_test | Unit | Test passes | Passed |
-| UT-174 | `test/test-env.spec.ts` | Integration test database guard › refuses the development database so it is never reset by tests | Unit | Test passes | Passed |
-| UT-175 | `test/test-env.spec.ts` | Integration test database guard › refuses an empty DATABASE_URL | Unit | Test passes | Passed |
+| UT-089 | `src/notifications/listeners/domain-event-notification.listener.spec.ts` | DomainEventNotificationListener (Observer) › notifies the workshop of a recorded payment | Unit | Test passes | Passed |
+| UT-090 | `src/notifications/listeners/domain-event-notification.listener.spec.ts` | DomainEventNotificationListener (Observer) › tells the workshop how much of an overpayment was kept as credit | Unit | Test passes | Passed |
+| UT-091 | `src/notifications/listeners/domain-event-notification.listener.spec.ts` | DomainEventNotificationListener (Observer) › does not throw when saving the notification fails (the action is already committed) | Unit | Test passes | Passed |
+| UT-092 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from PENDING_APPROVAL › approve moves the order to APPROVED | Unit | Test passes | Passed |
+| UT-093 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from PENDING_APPROVAL › reject moves the order to REJECTED | Unit | Test passes | Passed |
+| UT-094 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from PENDING_APPROVAL › cancel moves the order to CANCELLED | Unit | Test passes | Passed |
+| UT-095 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from PENDING_APPROVAL › deliver is an illegal transition | Unit | Test passes | Passed |
+| UT-096 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from APPROVED › approve is an illegal transition | Unit | Test passes | Passed |
+| UT-097 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from APPROVED › reject is an illegal transition | Unit | Test passes | Passed |
+| UT-098 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from APPROVED › cancel is an illegal transition | Unit | Test passes | Passed |
+| UT-099 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from APPROVED › deliver moves the order to DELIVERED | Unit | Test passes | Passed |
+| UT-100 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from DELIVERED › approve is an illegal transition | Unit | Test passes | Passed |
+| UT-101 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from DELIVERED › reject is an illegal transition | Unit | Test passes | Passed |
+| UT-102 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from DELIVERED › cancel is an illegal transition | Unit | Test passes | Passed |
+| UT-103 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from DELIVERED › deliver is an illegal transition | Unit | Test passes | Passed |
+| UT-104 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from REJECTED › approve is an illegal transition | Unit | Test passes | Passed |
+| UT-105 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from REJECTED › reject is an illegal transition | Unit | Test passes | Passed |
+| UT-106 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from REJECTED › cancel is an illegal transition | Unit | Test passes | Passed |
+| UT-107 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from REJECTED › deliver is an illegal transition | Unit | Test passes | Passed |
+| UT-108 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from CANCELLED › approve is an illegal transition | Unit | Test passes | Passed |
+| UT-109 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from CANCELLED › reject is an illegal transition | Unit | Test passes | Passed |
+| UT-110 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from CANCELLED › cancel is an illegal transition | Unit | Test passes | Passed |
+| UT-111 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › from CANCELLED › deliver is an illegal transition | Unit | Test passes | Passed |
+| UT-112 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › rebuilds a state object with the same status from the database value | Unit | Test passes | Passed |
+| UT-113 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › marks DELIVERED, REJECTED and CANCELLED as final states | Unit | Test passes | Passed |
+| UT-114 | `src/orders/domain/order-state.spec.ts` | Order states (State pattern) › returns a meaningful 409 error when delivering a rejected order | Unit | Test passes | Passed |
+| UT-115 | `src/orders/domain/order.spec.ts` | Order › placing an order › starts as PENDING_APPROVAL with line totals and the order total in kuruş | Unit | Test passes | Passed |
+| UT-116 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects an empty order | Unit | Test passes | Passed |
+| UT-117 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects an inactive product | Unit | Test passes | Passed |
+| UT-118 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects quantity 0 | Unit | Test passes | Passed |
+| UT-119 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects quantity -1 | Unit | Test passes | Passed |
+| UT-120 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects quantity 1.5 | Unit | Test passes | Passed |
+| UT-121 | `src/orders/domain/order.spec.ts` | Order › placing an order › rejects the same product twice | Unit | Test passes | Passed |
+| UT-122 | `src/orders/domain/order.spec.ts` | Order › transitions › stores the decision and snapshot when approved | Unit | Test passes | Passed |
+| UT-123 | `src/orders/domain/order.spec.ts` | Order › transitions › stores the reason when rejected | Unit | Test passes | Passed |
+| UT-124 | `src/orders/domain/order.spec.ts` | Order › transitions › requires a rejection reason | Unit | Test passes | Passed |
+| UT-125 | `src/orders/domain/order.spec.ts` | Order › transitions › can be cancelled while pending | Unit | Test passes | Passed |
+| UT-126 | `src/orders/domain/order.spec.ts` | Order › transitions › cannot be cancelled after approval | Unit | Test passes | Passed |
+| UT-127 | `src/orders/domain/order.spec.ts` | Order › transitions › cannot be approved twice | Unit | Test passes | Passed |
+| UT-128 | `src/orders/domain/order.spec.ts` | Order › transitions › cannot deliver a rejected order and keeps its status | Unit | Test passes | Passed |
+| UT-129 | `src/orders/domain/order.spec.ts` | Order › transitions › can be delivered after approval | Unit | Test passes | Passed |
+| UT-130 | `src/orders/domain/order.spec.ts` | Order › transitions › refuses a delivery date in the future and stays APPROVED | Unit | Test passes | Passed |
+| UT-131 | `src/orders/domain/order.spec.ts` | Order › transitions › refuses a delivery date before the approval | Unit | Test passes | Passed |
+| UT-132 | `src/orders/domain/order.spec.ts` | Order › restoring from the database › rebuilds status, lines and decision | Unit | Test passes | Passed |
+| UT-133 | `src/orders/order.service.spec.ts` | OrderService › placing an order › creates a pending order for the user's workshop with current prices | Unit | Test passes | Passed |
+| UT-134 | `src/orders/order.service.spec.ts` | OrderService › placing an order › returns 404 for an unknown product | Unit | Test passes | Passed |
+| UT-135 | `src/orders/order.service.spec.ts` | OrderService › placing an order › refuses an inactive product | Unit | Test passes | Passed |
+| UT-136 | `src/orders/order.service.spec.ts` | OrderService › placing an order › does not let a supplier user place an order | Unit | Test passes | Passed |
+| UT-137 | `src/orders/order.service.spec.ts` | OrderService › approval › approves when the credit check passes, stores the snapshot and publishes OrderApproved | Unit | Test passes | Passed |
+| UT-138 | `src/orders/order.service.spec.ts` | OrderService › approval › rejects automatically with the failed rule as the reason | Unit | Test passes | Passed |
+| UT-139 | `src/orders/order.service.spec.ts` | OrderService › approval › counts other approved orders of the workshop in the exposure | Unit | Test passes | Passed |
+| UT-140 | `src/orders/order.service.spec.ts` | OrderService › approval › refuses to approve an order that is already rejected (409) | Unit | Test passes | Passed |
+| UT-141 | `src/orders/order.service.spec.ts` | OrderService › approval › returns 404 for an unknown order | Unit | Test passes | Passed |
+| UT-142 | `src/orders/order.service.spec.ts` | OrderService › manual rejection › rejects with the supplier's reason even if the credit check would pass | Unit | Test passes | Passed |
+| UT-143 | `src/orders/order.service.spec.ts` | OrderService › cancellation › lets the workshop cancel its pending order | Unit | Test passes | Passed |
+| UT-144 | `src/orders/order.service.spec.ts` | OrderService › cancellation › refuses to cancel an approved order | Unit | Test passes | Passed |
+| UT-145 | `src/orders/order.service.spec.ts` | OrderService › cancellation › refuses to cancel another workshop's order (403) | Unit | Test passes | Passed |
+| UT-146 | `src/orders/order.service.spec.ts` | OrderService › reading orders › gives a workshop only its own orders, even if it asks for another workshop | Unit | Test passes | Passed |
+| UT-147 | `src/orders/order.service.spec.ts` | OrderService › reading orders › lets the supplier filter by status | Unit | Test passes | Passed |
+| UT-148 | `src/orders/order.service.spec.ts` | OrderService › reading orders › returns 403 when a workshop opens another workshop's order | Unit | Test passes | Passed |
+| UT-149 | `src/orders/order.service.spec.ts` | OrderService › delivery › marks an approved order DELIVERED and asks invoicing for the invoice | Unit | Test passes | Passed |
+| UT-150 | `src/orders/order.service.spec.ts` | OrderService › delivery › applies the workshop's advance right after issuing the invoice, in the same transaction | Unit | Test passes | Passed |
+| UT-151 | `src/orders/order.service.spec.ts` | OrderService › delivery › does not apply an advance when the delivery is refused | Unit | Test passes | Passed |
+| UT-152 | `src/orders/order.service.spec.ts` | OrderService › delivery › publishes InvoiceIssued after the transaction and audits the delivery | Unit | Test passes | Passed |
+| UT-153 | `src/orders/order.service.spec.ts` | OrderService › delivery › no longer counts a delivered order as approved but not delivered | Unit | Test passes | Passed |
+| UT-154 | `src/orders/order.service.spec.ts` | OrderService › delivery › refuses to deliver a rejected order (409) and issues no invoice | Unit | Test passes | Passed |
+| UT-155 | `src/orders/order.service.spec.ts` | OrderService › delivery › refuses to deliver a pending order or the same order twice | Unit | Test passes | Passed |
+| UT-156 | `src/orders/order.service.spec.ts` | OrderService › delivery › refuses a delivery date in the future | Unit | Test passes | Passed |
+| UT-157 | `src/payments/domain/fifo-allocation.strategy.spec.ts` | FifoAllocationStrategy › pays an invoice exactly and leaves no remainder | Unit | Test passes | Passed |
+| UT-158 | `src/payments/domain/fifo-allocation.strategy.spec.ts` | FifoAllocationStrategy › pays part of an invoice when the amount is smaller than its open amount | Unit | Test passes | Passed |
+| UT-159 | `src/payments/domain/fifo-allocation.strategy.spec.ts` | FifoAllocationStrategy › starts with the oldest due date and spreads over several invoices | Unit | Test passes | Passed |
+| UT-160 | `src/payments/domain/fifo-allocation.strategy.spec.ts` | FifoAllocationStrategy › returns the overpayment as remainder (advance) after every invoice is covered | Unit | Test passes | Passed |
+| UT-161 | `src/payments/domain/fifo-allocation.strategy.spec.ts` | FifoAllocationStrategy › skips invoices that are already paid | Unit | Test passes | Passed |
+| UT-162 | `src/payments/domain/fifo-allocation.strategy.spec.ts` | FifoAllocationStrategy › breaks a due-date tie by issue date and then by invoice number | Unit | Test passes | Passed |
+| UT-163 | `src/payments/domain/fifo-allocation.strategy.spec.ts` | FifoAllocationStrategy › keeps the whole amount as remainder when there is no open invoice | Unit | Test passes | Passed |
+| UT-164 | `src/payments/domain/fifo-allocation.strategy.spec.ts` | FifoAllocationStrategy › does not reorder the array it was given | Unit | Test passes | Passed |
+| UT-165 | `src/payments/domain/fifo-allocation.strategy.spec.ts` | FifoAllocationStrategy › rejects a non-positive amount (0 kuruş) | Unit | Test passes | Passed |
+| UT-166 | `src/payments/domain/fifo-allocation.strategy.spec.ts` | FifoAllocationStrategy › rejects a non-positive amount (-500 kuruş) | Unit | Test passes | Passed |
+| UT-167 | `src/payments/payment.service.spec.ts` | PaymentService › recording a payment › allocates FIFO, appends a negative PAYMENT entry and locks the credit account | Unit | Test passes | Passed |
+| UT-168 | `src/payments/payment.service.spec.ts` | PaymentService › recording a payment › keeps an overpayment as advance and reports it in the PaymentRecorded event | Unit | Test passes | Passed |
+| UT-169 | `src/payments/payment.service.spec.ts` | PaymentService › recording a payment › runs every repository call in the same transaction | Unit | Test passes | Passed |
+| UT-170 | `src/payments/payment.service.spec.ts` | PaymentService › recording a payment › refuses a payment date in the future and saves nothing | Unit | Test passes | Passed |
+| UT-171 | `src/payments/payment.service.spec.ts` | PaymentService › recording a payment › returns 404 for an unknown workshop | Unit | Test passes | Passed |
+| UT-172 | `src/payments/payment.service.spec.ts` | PaymentService › applying advances to a new invoice › allocates unused parts of earlier payments, oldest payment first, without a ledger entry | Unit | Test passes | Passed |
+| UT-173 | `src/payments/payment.service.spec.ts` | PaymentService › applying advances to a new invoice › does nothing when the workshop has no advance | Unit | Test passes | Passed |
+| UT-174 | `src/payments/payment.service.spec.ts` | PaymentService › applying advances to a new invoice › keeps the advance when there is no open invoice | Unit | Test passes | Passed |
+| UT-175 | `src/payments/payment.service.spec.ts` | PaymentService › reading payments › gives a workshop user only their own payments, whatever filter they send | Unit | Test passes | Passed |
+| UT-176 | `src/payments/payment.service.spec.ts` | PaymentService › reading payments › lets supplier users filter by workshop | Unit | Test passes | Passed |
+| UT-177 | `src/payments/payment.service.spec.ts` | PaymentService › reading payments › forbids a workshop user from reading another workshop's payment | Unit | Test passes | Passed |
+| UT-178 | `src/payments/payment.service.spec.ts` | PaymentService › reading payments › returns 404 for an unknown payment | Unit | Test passes | Passed |
+| UT-179 | `src/shared/domain/money.spec.ts` | Money › creation › creates money from an integer number of kuruş | Unit | Test passes | Passed |
+| UT-180 | `src/shared/domain/money.spec.ts` | Money › creation › creates money from lira and kuruş | Unit | Test passes | Passed |
+| UT-181 | `src/shared/domain/money.spec.ts` | Money › creation › rejects a fractional kuruş value | Unit | Test passes | Passed |
+| UT-182 | `src/shared/domain/money.spec.ts` | Money › creation › rejects NaN and Infinity | Unit | Test passes | Passed |
+| UT-183 | `src/shared/domain/money.spec.ts` | Money › creation › rejects kuruş outside 0-99 in fromLira | Unit | Test passes | Passed |
+| UT-184 | `src/shared/domain/money.spec.ts` | Money › arithmetic › adds and subtracts without floating point errors | Unit | Test passes | Passed |
+| UT-185 | `src/shared/domain/money.spec.ts` | Money › arithmetic › multiplies by an integer quantity | Unit | Test passes | Passed |
+| UT-186 | `src/shared/domain/money.spec.ts` | Money › arithmetic › rejects multiplying by a fractional quantity | Unit | Test passes | Passed |
+| UT-187 | `src/shared/domain/money.spec.ts` | Money › arithmetic › negates and takes the absolute value | Unit | Test passes | Passed |
+| UT-188 | `src/shared/domain/money.spec.ts` | Money › arithmetic › sums a list of amounts and returns zero for an empty list | Unit | Test passes | Passed |
+| UT-189 | `src/shared/domain/money.spec.ts` | Money › arithmetic › returns the smaller of two amounts | Unit | Test passes | Passed |
+| UT-190 | `src/shared/domain/money.spec.ts` | Money › immutability › does not change the original object when doing arithmetic | Unit | Test passes | Passed |
+| UT-191 | `src/shared/domain/money.spec.ts` | Money › immutability › treats negative zero as zero | Unit | Test passes | Passed |
+| UT-192 | `src/shared/domain/money.spec.ts` | Money › comparison › compares amounts | Unit | Test passes | Passed |
+| UT-193 | `src/shared/domain/money.spec.ts` | Money › comparison › reports the sign | Unit | Test passes | Passed |
+| UT-194 | `src/shared/domain/money.spec.ts` | Money › formatting › formats as lira with two decimals | Unit | Test passes | Passed |
+| UT-195 | `src/shared/domain/money.spec.ts` | Money › formatting › serialises to JSON as integer kuruş | Unit | Test passes | Passed |
+| UT-196 | `src/shared/events/domain-events.spec.ts` | Domain events › uses a unique name for every event | Unit | Test passes | Passed |
+| UT-197 | `src/shared/events/domain-events.spec.ts` | Domain events › carries the actor, workshop and time of the event | Unit | Test passes | Passed |
+| UT-198 | `src/shared/events/domain-events.spec.ts` | Domain events › creates every event type with its specific data | Unit | Test passes | Passed |
+| UT-199 | `test/test-env.spec.ts` | Integration test database guard › accepts a DATABASE_URL that points to ajil_test | Unit | Test passes | Passed |
+| UT-200 | `test/test-env.spec.ts` | Integration test database guard › refuses the development database so it is never reset by tests | Unit | Test passes | Passed |
+| UT-201 | `test/test-env.spec.ts` | Integration test database guard › refuses an empty DATABASE_URL | Unit | Test passes | Passed |
 
 ## Test cases: integration tests
 
@@ -285,12 +311,33 @@
 | IT-072 | `test/orders.e2e-spec.ts` | Orders and credit approval (integration) › cancellation and access control › lets the supplier list pending orders of all workshops | Integration | Test passes | Passed |
 | IT-073 | `test/orders.e2e-spec.ts` | Orders and credit approval (integration) › cancellation and access control › returns 401 for orders without a login | Integration | Test passes | Passed |
 | IT-074 | `test/orders.e2e-spec.ts` | Orders and credit approval (integration) › cancellation and access control › returns 404 for an order that does not exist | Integration | Test passes | Passed |
-| IT-075 | `test/security.e2e-spec.ts` | Security and validation (integration) › authentication › returns 401 for a protected endpoint without a cookie | Integration | Test passes | Passed |
-| IT-076 | `test/security.e2e-spec.ts` | Security and validation (integration) › authentication › returns 401 for a forged or invalid token | Integration | Test passes | Passed |
-| IT-077 | `test/security.e2e-spec.ts` | Security and validation (integration) › role-based authorization › allows a workshop user to call a workshop endpoint | Integration | Test passes | Passed |
-| IT-078 | `test/security.e2e-spec.ts` | Security and validation (integration) › role-based authorization › returns 403 when a workshop user calls a supplier-only endpoint | Integration | Test passes | Passed |
-| IT-079 | `test/security.e2e-spec.ts` | Security and validation (integration) › role-based authorization › allows supplier staff to call a supplier-only endpoint | Integration | Test passes | Passed |
-| IT-080 | `test/security.e2e-spec.ts` | Security and validation (integration) › input validation › returns 400 when a required field is missing | Integration | Test passes | Passed |
-| IT-081 | `test/security.e2e-spec.ts` | Security and validation (integration) › input validation › returns 400 for an invalid email format | Integration | Test passes | Passed |
-| IT-082 | `test/security.e2e-spec.ts` | Security and validation (integration) › input validation › returns 400 when unknown fields are sent (forbidNonWhitelisted) | Integration | Test passes | Passed |
+| IT-075 | `test/payments.e2e-spec.ts` | Payments (integration) › recording payments, FIFO allocation and advances › marks an invoice PARTIALLY_PAID after a partial payment and lowers the balance | Integration | Test passes | Passed |
+| IT-076 | `test/payments.e2e-spec.ts` | Payments (integration) › recording payments, FIFO allocation and advances › appends a negative PAYMENT ledger entry, an audit record and a workshop notification | Integration | Test passes | Passed |
+| IT-077 | `test/payments.e2e-spec.ts` | Payments (integration) › recording payments, FIFO allocation and advances › pays the invoice with the oldest due date first and continues with the next (FIFO) | Integration | Test passes | Passed |
+| IT-078 | `test/payments.e2e-spec.ts` | Payments (integration) › recording payments, FIFO allocation and advances › keeps an overpayment as workshop credit (advance): the balance becomes negative | Integration | Test passes | Passed |
+| IT-079 | `test/payments.e2e-spec.ts` | Payments (integration) › recording payments, FIFO allocation and advances › applies the advance to the next invoice when it is delivered, without a new ledger entry | Integration | Test passes | Passed |
+| IT-080 | `test/payments.e2e-spec.ts` | Payments (integration) › recording payments, FIFO allocation and advances › never allocates more than an invoice amount when two payments arrive at the same time | Integration | Test passes | Passed |
+| IT-081 | `test/payments.e2e-spec.ts` | Payments (integration) › validation › returns 400 for a negative amount | Integration | Test passes | Passed |
+| IT-082 | `test/payments.e2e-spec.ts` | Payments (integration) › validation › returns 400 for a zero amount | Integration | Test passes | Passed |
+| IT-083 | `test/payments.e2e-spec.ts` | Payments (integration) › validation › returns 400 for a fractional amount of kuruş | Integration | Test passes | Passed |
+| IT-084 | `test/payments.e2e-spec.ts` | Payments (integration) › validation › returns 400 for an amount sent as text | Integration | Test passes | Passed |
+| IT-085 | `test/payments.e2e-spec.ts` | Payments (integration) › validation › returns 400 for an unknown method | Integration | Test passes | Passed |
+| IT-086 | `test/payments.e2e-spec.ts` | Payments (integration) › validation › returns 400 for a workshop id that is not a UUID | Integration | Test passes | Passed |
+| IT-087 | `test/payments.e2e-spec.ts` | Payments (integration) › validation › returns 400 for an unexpected field | Integration | Test passes | Passed |
+| IT-088 | `test/payments.e2e-spec.ts` | Payments (integration) › validation › returns 400 when a required field is missing | Integration | Test passes | Passed |
+| IT-089 | `test/payments.e2e-spec.ts` | Payments (integration) › validation › returns 422 for a payment date in the future and records nothing | Integration | Test passes | Passed |
+| IT-090 | `test/payments.e2e-spec.ts` | Payments (integration) › validation › returns 404 for a workshop that does not exist | Integration | Test passes | Passed |
+| IT-091 | `test/payments.e2e-spec.ts` | Payments (integration) › authorization › returns 401 without a login | Integration | Test passes | Passed |
+| IT-092 | `test/payments.e2e-spec.ts` | Payments (integration) › authorization › returns 403 when a workshop user tries to record a payment | Integration | Test passes | Passed |
+| IT-093 | `test/payments.e2e-spec.ts` | Payments (integration) › authorization › returns 403 when a workshop user opens another workshop's payment | Integration | Test passes | Passed |
+| IT-094 | `test/payments.e2e-spec.ts` | Payments (integration) › authorization › lists only the workshop user's own payments, even when another workshop is requested | Integration | Test passes | Passed |
+| IT-095 | `test/payments.e2e-spec.ts` | Payments (integration) › authorization › lets only supplier users read the workshop list of the payment form | Integration | Test passes | Passed |
+| IT-096 | `test/security.e2e-spec.ts` | Security and validation (integration) › authentication › returns 401 for a protected endpoint without a cookie | Integration | Test passes | Passed |
+| IT-097 | `test/security.e2e-spec.ts` | Security and validation (integration) › authentication › returns 401 for a forged or invalid token | Integration | Test passes | Passed |
+| IT-098 | `test/security.e2e-spec.ts` | Security and validation (integration) › role-based authorization › allows a workshop user to call a workshop endpoint | Integration | Test passes | Passed |
+| IT-099 | `test/security.e2e-spec.ts` | Security and validation (integration) › role-based authorization › returns 403 when a workshop user calls a supplier-only endpoint | Integration | Test passes | Passed |
+| IT-100 | `test/security.e2e-spec.ts` | Security and validation (integration) › role-based authorization › allows supplier staff to call a supplier-only endpoint | Integration | Test passes | Passed |
+| IT-101 | `test/security.e2e-spec.ts` | Security and validation (integration) › input validation › returns 400 when a required field is missing | Integration | Test passes | Passed |
+| IT-102 | `test/security.e2e-spec.ts` | Security and validation (integration) › input validation › returns 400 for an invalid email format | Integration | Test passes | Passed |
+| IT-103 | `test/security.e2e-spec.ts` | Security and validation (integration) › input validation › returns 400 when unknown fields are sent (forbidNonWhitelisted) | Integration | Test passes | Passed |
 
