@@ -15,7 +15,9 @@ import { WORKSHOP_LOOKUP } from './repositories/workshop-lookup.repository';
  * Phase 3: payments. To allocate payments differently (e.g. to a chosen
  * invoice first), write another PaymentAllocationStrategy and change the one
  * line below; PaymentService does not change (Open/Closed).
- * PaymentService is exported for the orders module (advances on delivery).
+ * PaymentService is exported for the orders module (advances on delivery);
+ * the allocation strategy for the returns module, so return credit is
+ * allocated by the same rule as payments.
  */
 @Module({
   imports: [LedgerModule, InvoicingModule, CreditModule],
@@ -26,6 +28,6 @@ import { WORKSHOP_LOOKUP } from './repositories/workshop-lookup.repository';
     { provide: PAYMENT_REPOSITORY, useClass: PrismaPaymentRepository },
     { provide: WORKSHOP_LOOKUP, useClass: PrismaWorkshopLookup },
   ],
-  exports: [PaymentService],
+  exports: [PaymentService, PAYMENT_ALLOCATION_STRATEGY],
 })
 export class PaymentsModule {}
