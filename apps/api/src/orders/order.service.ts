@@ -15,6 +15,7 @@ import {
 } from '../shared/audit/audit-log.repository';
 import { InvoicingService } from '../invoicing/invoicing.service';
 import { PaymentService } from '../payments/payment.service';
+import { ReturnCreditService } from '../returns/return-credit.service';
 import { DomainError } from '../shared/domain/domain-error';
 import { Money } from '../shared/domain/money';
 import {
@@ -49,6 +50,7 @@ export class OrderService {
     private readonly events: EventEmitter2,
     private readonly invoicing: InvoicingService,
     private readonly payments: PaymentService,
+    private readonly returnCredits: ReturnCreditService,
   ) {}
 
   async place(user: AuthUser, dto: PlaceOrderDto): Promise<OrderView> {
@@ -200,6 +202,8 @@ export class OrderService {
    * If the workshop has an advance (unallocated payments), it is applied to the
    * new invoice in the same transaction: the invoice and the use of the advance
    * are saved together or not at all (D-31: why this is not an Observer).
+   * Unused return credit (a return received on an already paid invoice) is
+   * applied right after it, in the same way (D-35).
    * The exposure does not change: the order leaves "approved, not delivered"
    * and the same amount enters the ledger balance.
    */
@@ -227,6 +231,7 @@ export class OrderService {
         tx,
       );
       await this.payments.applyAdvances(workshopId, user.id, tx);
+      await this.returnCredits.applyToOpenInvoices(workshopId, user.id, tx);
       await this.audit.record(
         {
           actorId: user.id,
