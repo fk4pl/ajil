@@ -16,6 +16,7 @@ module.exports = {
     '!src/main.ts',
     '!src/**/*.module.ts',
     '!src/**/*.dto.ts',
+    '!src/**/testing/**',
   ],
   coverageDirectory: '<rootDir>/coverage/unit',
   coverageReporters: ['text-summary', 'json-summary', 'lcov'],

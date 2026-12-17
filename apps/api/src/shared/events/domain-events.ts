@@ -12,6 +12,7 @@ export const DomainEvents = {
   ORDER_REJECTED: 'order.rejected',
   INVOICE_ISSUED: 'invoice.issued',
   PAYMENT_RECORDED: 'payment.recorded',
+  RETURN_DECIDED: 'return.decided',
   RETURN_RECEIVED: 'return.received',
 } as const;
 
@@ -83,6 +84,20 @@ export class ReturnReceivedEvent extends DomainEvent {
     readonly returnId: string,
     readonly invoiceId: string,
     readonly creditAmount: number,
+  ) {
+    super(actorId, workshopId);
+  }
+}
+
+/** A return request was approved or rejected by the supplier. */
+export class ReturnDecidedEvent extends DomainEvent {
+  constructor(
+    actorId: string,
+    workshopId: string,
+    readonly returnId: string,
+    readonly invoiceNumber: string,
+    readonly approved: boolean,
+    readonly rejectionReason: string | null,
   ) {
     super(actorId, workshopId);
   }
