@@ -6,6 +6,7 @@ import type { AuthUser } from '../common/auth/auth-user';
 import type { CreditApprovalService, CreditCheckInput } from '../credit/credit-approval.service';
 import type { DeliveredOrder, InvoicingService } from '../invoicing/invoicing.service';
 import type { PaymentService } from '../payments/payment.service';
+import type { ReturnCreditService } from '../returns/return-credit.service';
 import { CreditCheckResult } from '../credit/domain/credit-check-result';
 import type { RuleResult } from '../credit/domain/credit-rule';
 import type { AuditLogRepository, AuditRecord } from '../shared/audit/audit-log.repository';
@@ -187,6 +188,12 @@ describe('OrderService', () => {
         deliveryTx.push({ step: 'advance', tx, workshopId });
       },
     };
+    /** Stands in for returns: remembers that the return credit step ran, and where. */
+    const returnCredits = {
+      applyToOpenInvoices: async (workshopId: string, _actorId: string, tx: TransactionClient) => {
+        deliveryTx.push({ step: 'returnCredit', tx, workshopId });
+      },
+    };
     const svc = new OrderService(
       orders,
       new FakeProducts([
@@ -200,6 +207,7 @@ describe('OrderService', () => {
       events as unknown as EventEmitter2,
       invoicing as unknown as InvoicingService,
       payments as unknown as PaymentService,
+      returnCredits as unknown as ReturnCreditService,
     );
     return { svc, credit };
   }
@@ -391,14 +399,16 @@ describe('OrderService', () => {
       expect(delivered[0].lines).toHaveLength(2);
     });
 
-    it("applies the workshop's advance right after issuing the invoice, in the same transaction", async () => {
+    it("applies the workshop's advance and unused return credit right after issuing the invoice, in the same transaction", async () => {
       const { svc } = service(PASS);
       const placed = await approvedOrder(svc);
       await svc.deliver(staff, placed.id, {});
 
-      expect(deliveryTx.map((call) => call.step)).toEqual(['invoice', 'advance']);
+      expect(deliveryTx.map((call) => call.step)).toEqual(['invoice', 'advance', 'returnCredit']);
       expect(deliveryTx[1].workshopId).toBe('w1');
+      expect(deliveryTx[2].workshopId).toBe('w1');
       expect(deliveryTx[1].tx).toBe(deliveryTx[0].tx);
+      expect(deliveryTx[2].tx).toBe(deliveryTx[0].tx);
     });
 
     it('does not apply an advance when the delivery is refused', async () => {
