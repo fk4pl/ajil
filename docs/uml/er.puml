@@ -108,6 +108,12 @@ entity ReturnLine {
   * returnId <<FK>>, invoiceLineId <<FK>>
   * quantity, amount : int
 }
+entity ReturnCreditAllocation {
+  * id : uuid
+  --
+  * returnId <<FK>>, invoiceId <<FK>>
+  * amount : int
+}
 entity LedgerEntry <<append-only>> {
   * id : uuid
   --
@@ -148,6 +154,8 @@ Invoice ||--o{ PaymentAllocation
 Invoice ||--o{ Return
 Return ||--|{ ReturnLine
 InvoiceLine ||--o{ ReturnLine
+Return ||--o{ ReturnCreditAllocation
+Invoice ||--o{ ReturnCreditAllocation
 Workshop ||--o{ LedgerEntry
 LedgerEntry |o--o| LedgerEntry : reverses
 User ||--o{ Notification

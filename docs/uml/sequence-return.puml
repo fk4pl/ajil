@@ -1,8 +1,109 @@
 @startuml sequence-return
 title Ajil – Return request, approval and receipt (Phase 4)
-' [TO BE COMPLETED BY MODULE OWNER]
-note as N
-  This diagram is drawn by the module owner
-  during their phase.
+autonumber
+actor "Workshop user" as W
+actor "Supplier staff" as Staff
+participant "ReturnsController" as C
+participant "ReturnService" as S
+participant "ProductReturn\n(State)" as PRET
+participant "TransactionRunner" as TX
+participant "CreditApprovalService" as CA
+participant "ReturnRepository" as RR
+participant "InvoiceRepository" as IR
+participant "LedgerEntryFactory\n(Factory)" as F
+participant "LedgerEntryRepository" as LR
+participant "ReturnCreditService" as RC
+participant "FifoAllocationStrategy\n(Strategy)" as FIFO
+participant "AuditLogRepository" as AL
+participant "EventEmitter2\n(Observer)" as EV
+participant "DomainEventNotificationListener" as NL
+database PostgreSQL as DB
+
+== 1. Request (workshop) ==
+
+W -> C : POST /api/returns\n{ invoiceId, reason, lines[{invoiceLineId, quantity}] }
+note right of C : JwtAuthGuard + RolesGuard (workshop, else 403)\nRequestReturnDto validation (400)
+C -> S : request(user, dto)
+S -> IR : findById(invoiceId)
+IR --> S : invoice with lines (else 404;\nanother workshop's invoice → 403)
+S -> TX : run(work)
+activate TX
+TX -> CA : lockAccount(workshopId, tx)
+CA -> DB : SELECT ... FROM "CreditAccount" ... FOR UPDATE
+note right of CA : Two requests at the same moment\nrun one after the other.
+TX -> RR : returnedQuantities(invoiceId, tx)
+note right of RR : SUM(quantity) of returns that are\nnot REJECTED, per invoice line
+TX -> PRET : ProductReturn.request(invoiceLines, items)
+PRET -> PRET : quantity ≤ invoiced − already returned?\nelse RETURN_QUANTITY_EXCEEDED (422)
+PRET --> TX : REQUESTED, amount = invoice unitPrice × qty
+TX -> RR : create(ret, tx)
+TX -> AL : record(RETURN_REQUESTED, tx)
+TX -> DB : COMMIT
+deactivate TX
+C --> W : 201 ReturnView
+
+== 2. Approve or reject (supplier) ==
+
+Staff -> C : POST /api/returns/:id/approve (or /reject {reason})
+C -> S : approve(user, id)
+S -> RR : findById(id)
+S -> PRET : restore(row).approve(staffId)
+note right of PRET : ReturnRequestedState.approve()\nany other state → 409
+S -> TX : run: save(ret, previousStatus) + audit RETURN_APPROVED
+S -> EV : emitAsync(return.decided, ReturnDecidedEvent)
+EV -> NL : onReturnDecided → Notification (RETURN_UPDATED)
+C --> Staff : 200
+
+== 3. Receive (supplier): credit the workshop ==
+
+Staff -> C : POST /api/returns/:id/receive
+C -> S : receive(user, id)
+S -> TX : run(work)
+activate TX
+TX -> CA : lockAccount(workshopId, tx)
+note right of CA : Same row as approval, delivery and payment
+TX -> RR : findById(id, tx) (fresh read under the lock)
+TX -> PRET : receive(staffId)
+note right of PRET : ReturnApprovedState.receive()\nREQUESTED / REJECTED / RECEIVED → 409
+TX -> RR : save(ret, APPROVED, tx)
+TX -> F : returnCredit({referenceId: returnId, amount})
+F --> TX : LedgerEntryDraft {RETURN_CREDIT, −amount, ref RETURN}
+TX -> LR : append(draft, tx)
+LR -> DB : INSERT INTO "LedgerEntry" (append-only)
+TX -> RC : allocateReceived(ret, tx)
+activate RC
+RC -> IR : findByWorkshop(workshopId, tx)
+RC -> RC : planReturnCredit:\n1) own invoice, up to its open amount
+RC -> FIFO : 2) allocate(rest, other open invoices)
+FIFO --> RC : allocations + remainder
+RC -> RR : addCreditAllocations(returnId, allocations, tx)
+RR -> DB : INSERT "ReturnCreditAllocation"
+RC --> TX : AllocationPlan
+deactivate RC
+note right of RC
+  Own invoice already paid → the credit pays the
+  oldest other open invoice (e.g. an overdue one,
+  so OverdueInvoiceRule no longer holds the
+  workshop). The remainder is unused credit.
+end note
+TX -> AL : record(RETURN_RECEIVED, {allocations, unusedCredit}, tx)
+TX -> DB : COMMIT (row lock released)
+deactivate TX
+S -> EV : emitAsync(return.received, ReturnReceivedEvent)
+EV -> NL : onReturnReceived → Notification (RETURN_UPDATED)
+note right of NL : Errors are logged, never thrown:\nthe receipt is already committed.
+C --> Staff : 200 ReturnView (appliedCredit, unusedCredit)
+
+== Later: unused credit is applied when the next invoice is issued ==
+
+Staff -> C : POST /api/orders/:id/deliver (OrderService)
+note over CA, RC
+  In the delivery transaction, after issueForDelivery()
+  and PaymentService.applyAdvances():
+  ReturnCreditService.applyToOpenInvoices(workshopId, actorId, tx)
+  → received returns with unused credit (oldest first),
+  FIFO over open invoices, addCreditAllocations,
+  audit RETURN_CREDIT_APPLIED. No ledger entry: the
+  credit was booked once, at receipt.
 end note
 @enduml
