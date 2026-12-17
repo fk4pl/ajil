@@ -9,12 +9,21 @@ import {
   type InvoiceForDisplay,
   type InvoiceRepository,
 } from '../invoicing/repositories/invoice.repository';
+import { LedgerEntryFactory } from '../ledger/domain/ledger-entry-factory';
+import {
+  LEDGER_ENTRY_REPOSITORY,
+  type LedgerEntryRepository,
+} from '../ledger/repositories/ledger-entry.repository';
 import {
   AUDIT_LOG_REPOSITORY,
   type AuditLogRepository,
 } from '../shared/audit/audit-log.repository';
 import { DomainError } from '../shared/domain/domain-error';
-import { DomainEvents, ReturnDecidedEvent } from '../shared/events/domain-events';
+import {
+  DomainEvents,
+  ReturnDecidedEvent,
+  ReturnReceivedEvent,
+} from '../shared/events/domain-events';
 import {
   TRANSACTION_RUNNER,
   type TransactionClient,
@@ -23,12 +32,13 @@ import {
 import { ProductReturn, returnableQuantity } from './domain/product-return';
 import type { RequestReturnDto, ReturnQueryDto } from './dto/return.dto';
 import { RETURN_REPOSITORY, type ReturnRepository } from './repositories/return.repository';
+import { ReturnCreditService, toAuditData } from './return-credit.service';
 import { toReturnView, type ReturnableLineView, type ReturnView } from './return-view';
 
 /**
- * Use cases of returns: request (workshop), approve and reject (supplier),
- * list and read. Receiving a return, which creates the credit, is in
- * ReturnReceiptService.
+ * Use cases of returns: request (workshop), approve, reject and receive
+ * (supplier), list and read. Where the credit of a received return goes is
+ * decided by ReturnCreditService.
  */
 @Injectable()
 export class ReturnService {
@@ -36,6 +46,9 @@ export class ReturnService {
     @Inject(RETURN_REPOSITORY) private readonly returns: ReturnRepository,
     @Inject(INVOICE_REPOSITORY) private readonly invoices: InvoiceRepository,
     private readonly credit: CreditApprovalService,
+    @Inject(LEDGER_ENTRY_REPOSITORY) private readonly ledger: LedgerEntryRepository,
+    private readonly ledgerEntries: LedgerEntryFactory,
+    private readonly returnCredits: ReturnCreditService,
     @Inject(TRANSACTION_RUNNER) private readonly transactions: TransactionRunner,
     @Inject(AUDIT_LOG_REPOSITORY) private readonly audit: AuditLogRepository,
     private readonly events: EventEmitter2,
@@ -92,6 +105,71 @@ export class ReturnService {
 
   reject(user: AuthUser, id: string, reason: string): Promise<ReturnView> {
     return this.decide(user, id, (ret) => ret.reject(user.id, reason), 'RETURN_REJECTED');
+  }
+
+  /**
+   * The parts arrived. One transaction: lock the workshop's credit account
+   * (the same row as approvals, deliveries and payments), move the return to
+   * RECEIVED, append the RETURN_CREDIT ledger entry (−amount) and allocate
+   * the credit: its own invoice first, then other open invoices (FIFO). What
+   * is left is unused credit, applied on the next delivery.
+   */
+  async receive(user: AuthUser, id: string, now = new Date()): Promise<ReturnView> {
+    const found = await this.returns.findById(id);
+    if (!found) throw new DomainError('RETURN_NOT_FOUND', 'Return not found.', 404);
+
+    const { ret, plan } = await this.transactions.run(async (tx) => {
+      await this.credit.lockAccount(found.workshopId, tx);
+      // Read again under the lock: another receipt may have committed meanwhile.
+      const record = (await this.returns.findById(id, tx)) ?? found;
+      const ret = ProductReturn.restore(record);
+      const previous: ReturnStatus = ret.status;
+      ret.receive(user.id, now); // throws unless APPROVED
+      await this.returns.save(ret, previous, tx);
+
+      // Pattern: Factory. The factory makes the entry a credit (−amount).
+      const entry = this.ledgerEntries.returnCredit({
+        workshopId: ret.workshopId,
+        referenceId: ret.id,
+        amount: ret.totalAmount,
+        createdById: user.id,
+        description: `Return credit (${found.invoice.number})`,
+        createdAt: now,
+      });
+      await this.ledger.append(entry, tx);
+      const plan = await this.returnCredits.allocateReceived(ret, tx);
+
+      await this.audit.record(
+        {
+          actorId: user.id,
+          action: 'RETURN_RECEIVED',
+          entityType: 'Return',
+          entityId: ret.id,
+          data: {
+            amount: ret.totalAmount.toKurus(),
+            allocations: toAuditData(plan),
+            unusedCredit: plan.remainder.toKurus(),
+          },
+        },
+        tx,
+      );
+      return { ret, plan };
+    });
+
+    // Published only after the transaction has committed (Observer pattern).
+    await this.events.emitAsync(
+      DomainEvents.RETURN_RECEIVED,
+      new ReturnReceivedEvent(
+        user.id,
+        ret.workshopId,
+        ret.id,
+        ret.invoiceId,
+        found.invoice.number,
+        ret.totalAmount.toKurus(),
+        plan.remainder.toKurus(),
+      ),
+    );
+    return this.get(user, id);
   }
 
   /** Workshop users always get their own returns; supplier users may filter. */

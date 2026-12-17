@@ -63,4 +63,15 @@ export class ReturnsController {
   ): Promise<ReturnView> {
     return this.returns.reject(user, id, dto.reason);
   }
+
+  /** The parts arrived: credits the workshop (ledger entry and invoice allocations). */
+  @Roles(...SUPPLIER)
+  @Post(':id/receive')
+  @HttpCode(200)
+  receive(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ReturnView> {
+    return this.returns.receive(user, id);
+  }
 }
