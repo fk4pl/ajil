@@ -12,6 +12,7 @@ import {
   InvoiceIssuedEvent,
   OrderApprovedEvent,
   OrderRejectedEvent,
+  PaymentRecordedEvent,
 } from '../../shared/events/domain-events';
 import {
   NOTIFICATION_REPOSITORY,
@@ -53,6 +54,19 @@ export class DomainEventNotificationListener {
       type: NotificationType.INVOICE_ISSUED,
       message: `Invoice ${event.invoiceNumber} (${lira(event.amount)}) was issued, due on ${due}.`,
       relatedInvoiceId: event.invoiceId,
+    });
+  }
+
+  @OnEvent(DomainEvents.PAYMENT_RECORDED)
+  onPaymentRecorded(event: PaymentRecordedEvent): Promise<void> {
+    const advance =
+      event.unallocatedAmount > 0
+        ? ` ${lira(event.unallocatedAmount)} was kept as credit on your account.`
+        : '';
+    return this.notify({
+      workshopId: event.workshopId,
+      type: NotificationType.PAYMENT_RECORDED,
+      message: `Your payment of ${lira(event.amount)} was recorded.${advance}`,
     });
   }
 

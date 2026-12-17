@@ -14,6 +14,7 @@ import {
   type AuditLogRepository,
 } from '../shared/audit/audit-log.repository';
 import { InvoicingService } from '../invoicing/invoicing.service';
+import { PaymentService } from '../payments/payment.service';
 import { DomainError } from '../shared/domain/domain-error';
 import { Money } from '../shared/domain/money';
 import {
@@ -47,6 +48,7 @@ export class OrderService {
     @Inject(AUDIT_LOG_REPOSITORY) private readonly audit: AuditLogRepository,
     private readonly events: EventEmitter2,
     private readonly invoicing: InvoicingService,
+    private readonly payments: PaymentService,
   ) {}
 
   async place(user: AuthUser, dto: PlaceOrderDto): Promise<OrderView> {
@@ -195,6 +197,9 @@ export class OrderService {
    * account (approvals of the same workshop wait, and we read its payment term),
    * move the order to DELIVERED (State pattern: 409 unless APPROVED), then let
    * invoicing create the delivery, the invoice and its INVOICE ledger entry.
+   * If the workshop has an advance (unallocated payments), it is applied to the
+   * new invoice in the same transaction: the invoice and the use of the advance
+   * are saved together or not at all (D-31: why this is not an Observer).
    * The exposure does not change: the order leaves "approved, not delivered"
    * and the same amount enters the ledger balance.
    */
@@ -221,6 +226,7 @@ export class OrderService {
         },
         tx,
       );
+      await this.payments.applyAdvances(workshopId, user.id, tx);
       await this.audit.record(
         {
           actorId: user.id,

@@ -104,7 +104,7 @@ Key rules enforced by the schema:
 |---------|-------|--------|
 | Repository | `apps/api/src/*/repositories/*.repository.ts` | Interfaces in Phase 0, implementations per phase |
 | Observer | `apps/api/src/shared/events/domain-events.ts`, `apps/api/src/notifications/listeners/` | Events in Phase 0; notification listener in Phase 2; more listeners in Phases 3–5 |
-| Strategy | `apps/api/src/credit/domain/` (credit rules); payment allocation | Credit rules done in Phase 1; allocation in Phase 3 |
+| Strategy | `apps/api/src/credit/domain/` (credit rules); `apps/api/src/payments/domain/` (payment allocation) | Credit rules done in Phase 1; allocation done in Phase 3 |
 | State | `apps/api/src/orders/domain/` (order lifecycle) | Done in Phase 1 |
 | Factory | `apps/api/src/ledger/domain/ledger-entry-factory.ts` | Done in Phase 2 |
 
@@ -129,12 +129,18 @@ Key rules enforced by the schema:
   - Publishers: `OrderService.decide()` publishes `OrderApprovedEvent` / `OrderRejectedEvent`, and
     `OrderService.deliver()` publishes the `InvoiceIssuedEvent` that
     `InvoicingService.issueForDelivery()` returns (`apps/api/src/orders/order.service.ts`).
-    Payments (Phase 3) and returns (Phase 4) publish `PaymentRecordedEvent` and `ReturnReceivedEvent`.
+    `PaymentService.record()` publishes `PaymentRecordedEvent` (Phase 3,
+    `apps/api/src/payments/payment.service.ts`); returns (Phase 4) will publish `ReturnReceivedEvent`.
   - Observer: `apps/api/src/notifications/listeners/domain-event-notification.listener.ts`
     (`DomainEventNotificationListener`). Its `@OnEvent(...)` methods turn `ORDER_APPROVED`,
-    `ORDER_REJECTED` and `INVOICE_ISSUED` into a notification for every user of the workshop
+    `ORDER_REJECTED`, `INVOICE_ISSUED` and `PAYMENT_RECORDED` into a notification for every user of the workshop
     (`NotificationRepository.createForWorkshopUsers`).
-  - Diagram: the `InvoiceIssued` step at the end of `docs/uml/sequence-delivery-invoice.puml`.
+  - Diagram: the `InvoiceIssued` step at the end of `docs/uml/sequence-delivery-invoice.puml` and the
+    `PaymentRecorded` step in `docs/uml/sequence-payment.puml`.
+- **What is deliberately *not* an observer:** applying a workshop's advance to a new invoice. It changes
+  invoice balances, so it must commit or roll back with the invoice; it runs inside the delivery
+  transaction instead (D-31). Observers are only used for reactions that may fail without making the
+  data wrong (notifications).
 - **Rules we follow:**
   - Events are published **after** the transaction commits (D-20), so no listener ever reacts to a
     change that was rolled back. The audit log is *not* a listener: it is written inside the
@@ -178,7 +184,31 @@ Key rules enforced by the schema:
 
 **Payment allocation (Phase 3)**
 
-[TO BE COMPLETED BY MODULE OWNER]
+- **Where:**
+  - Interface: `apps/api/src/payments/domain/payment-allocation-strategy.ts`
+    (`PaymentAllocationStrategy` with `allocate(amount, openInvoices): AllocationPlan`, the
+    `OpenInvoice` and `AllocationPlan` types and the `PAYMENT_ALLOCATION_STRATEGY` token).
+  - Concrete strategy: `apps/api/src/payments/domain/fifo-allocation.strategy.ts`
+    (`FifoAllocationStrategy`). It sorts the open invoices by due date (then issue date, then number, so
+    the result is always the same), gives each one `min(remaining, openAmount)` and returns what is
+    left as `remainder`. Paid invoices are skipped; a zero or negative amount is refused. It does not
+    change its input and knows nothing about the database.
+  - Context (the class that uses the strategy): `apps/api/src/payments/payment.service.ts`.
+    `record()` calls it with the new payment; `applyAdvances()` calls it once per earlier payment that
+    still has an unallocated part (oldest payment first), when a new invoice is issued.
+  - Registration: `apps/api/src/payments/payments.module.ts`:
+    `{ provide: PAYMENT_ALLOCATION_STRATEGY, useClass: FifoAllocationStrategy }`.
+- **Why:** FIFO is the rule the supplier uses today, but how a payment is spread is a business policy
+  that may change: for example, the workshop may name the invoice it pays, or the oldest *overdue*
+  invoice may come first. With a strategy, such a rule is a new class and one changed line in the
+  module; `PaymentService`, the repositories and the existing strategy do not change (Open/Closed). The
+  rule is pure calculation with `Money`, so `fifo-allocation.strategy.spec.ts` tests every case
+  (exact, partial, several invoices, overpayment, ties, paid invoices, invalid amount) without a
+  database. The same strategy is reused for advances, so a payment and a later use of its advance can
+  never follow different rules.
+- **Alternative:** A loop inside `PaymentService.record()`. Shorter, but the allocation rule would be
+  mixed with transactions and repositories, could only be tested through the service, and changing the
+  rule would mean editing the service (and the advance code next to it).
 
 ### 3.4 State: order lifecycle *(Phase 1)*
 
@@ -237,11 +267,11 @@ Key rules enforced by the schema:
 | Principle | Where | How |
 |-----------|-------|-----|
 | Encapsulation | `apps/api/src/shared/domain/money.ts`, `apps/api/src/orders/domain/order.ts`, `apps/api/src/invoicing/domain/invoice.ts` | `Money`: private constructor and field, immutable, arithmetic inside the class. `Order`: private state, changed only through `approve`/`reject`/`cancel`/`markDelivered`. `Invoice`: open amount and status are calculated inside the class and cannot be set from outside |
-| Single Responsibility | `auth/auth.service.ts`, `auth/password/bcrypt-password-hasher.ts`, `catalog/catalog.service.ts`, `orders/order.service.ts`, `credit/credit-approval.service.ts`, `invoicing/invoicing.service.ts`, `ledger/ledger.service.ts`, `ledger/domain/ledger-entry-factory.ts` | Login, hashing, catalogue, order use cases, the credit check, invoicing, the statement and building ledger entries are separate classes; each credit rule checks one thing |
-| Open/Closed | `shared/events/domain-events.ts`, `notifications/listeners/domain-event-notification.listener.ts`, `credit/credit.module.ts` | The notification listener was added without changing `OrderService`; a new credit rule is a new `CreditRule` class added to the `CREDIT_RULES` list |
+| Single Responsibility | `auth/auth.service.ts`, `auth/password/bcrypt-password-hasher.ts`, `catalog/catalog.service.ts`, `orders/order.service.ts`, `credit/credit-approval.service.ts`, `invoicing/invoicing.service.ts`, `ledger/ledger.service.ts`, `ledger/domain/ledger-entry-factory.ts`, `payments/payment.service.ts`, `payments/domain/fifo-allocation.strategy.ts` | Login, hashing, catalogue, order use cases, the credit check, invoicing, the statement, building ledger entries, payment use cases and the allocation rule are separate classes; each credit rule checks one thing |
+| Open/Closed | `shared/events/domain-events.ts`, `notifications/listeners/domain-event-notification.listener.ts`, `credit/credit.module.ts`, `payments/payments.module.ts` | The notification listener was added without changing `OrderService`; a new credit rule is a new `CreditRule` class added to the `CREDIT_RULES` list; a new allocation rule is a new `PaymentAllocationStrategy` bound to `PAYMENT_ALLOCATION_STRATEGY` |
 | Liskov Substitution | `PrismaUserRepository` / fake in `auth.service.spec.ts`; fakes in `orders/order.service.spec.ts` | Any repository implementation can replace another; any `CreditRule` can stand in the rule list (`credit-approval.service.spec.ts` uses a custom rule) |
-| Interface Segregation | `*/repositories/*.repository.ts`, `auth/password/password-hasher.ts`, `credit/domain/credit-rule.ts` | Small interfaces, one per aggregate or concern; `CreditRule` has a single method |
-| Dependency Inversion | `auth/auth.module.ts`, `orders/orders.module.ts`, `credit/credit.module.ts`, `invoicing/invoicing.module.ts` | Services depend on tokens (`USER_REPOSITORY`, `ORDER_REPOSITORY`, `CREDIT_RULES`, `INVOICE_REPOSITORY`, `DELIVERY_REPOSITORY`, `LEDGER_ENTRY_REPOSITORY`, `TRANSACTION_RUNNER`, ...); concrete classes are bound in the module. Invoicing defines the `DeliveredOrder` input it needs instead of importing the orders module |
+| Interface Segregation | `*/repositories/*.repository.ts`, `auth/password/password-hasher.ts`, `credit/domain/credit-rule.ts`, `payments/domain/payment-allocation-strategy.ts`, `payments/repositories/workshop-lookup.repository.ts` | Small interfaces, one per aggregate or concern; `CreditRule` and `PaymentAllocationStrategy` have a single method; payments reads workshops through a two-method `WorkshopLookup` instead of a full workshop repository |
+| Dependency Inversion | `auth/auth.module.ts`, `orders/orders.module.ts`, `credit/credit.module.ts`, `invoicing/invoicing.module.ts`, `payments/payments.module.ts` | Services depend on tokens (`USER_REPOSITORY`, `ORDER_REPOSITORY`, `CREDIT_RULES`, `INVOICE_REPOSITORY`, `DELIVERY_REPOSITORY`, `LEDGER_ENTRY_REPOSITORY`, `PAYMENT_REPOSITORY`, `PAYMENT_ALLOCATION_STRATEGY`, `TRANSACTION_RUNNER`, ...); concrete classes are bound in the module. Invoicing defines the `DeliveredOrder` input it needs instead of importing the orders module |
 | Inheritance and polymorphism | `shared/events/domain-events.ts`, `shared/domain/domain-error.ts`, `orders/domain/order-state.ts` | Events extend the abstract `DomainEvent`; business errors extend `DomainError`; the five order states extend the abstract `OrderState` |
 
 ## 5. Module sections
@@ -364,3 +394,58 @@ the ledger balance in the same transaction.
 "Record delivery", optional date and note; all invoices with status), `invoicing/MyInvoicesPage.tsx`
 (workshop: status filter, open total, lines, paid and returned amounts), `ledger/StatementPage.tsx`
 (workshop: date, description, debit, credit, running balance, totals, current balance).
+
+### 5.4 Payments (Phase 3)
+
+**Use cases:** record a payment received from a workshop, which is allocated to its open invoices
+oldest due date first (supplier); keep any overpayment as workshop credit (advance) and use it
+automatically for the next invoice; list and read payments (supplier: all; workshop: own, API only).
+
+| Endpoint | Access | Description |
+|----------|--------|-------------|
+| `POST /api/payments` | Supplier | `{ workshopId, amount, method, reference?, receivedAt? }`; `amount` in kuruş (integer ≥ 1). Saves the payment and its allocations, adds the `PAYMENT` ledger entry (−amount). 400 for invalid input, 404 for an unknown workshop, 422 for a date in the future |
+| `GET /api/payments?workshopId` | Logged in | Newest first, with allocations and `unallocatedAmount`. Workshop: own payments only (the filter is ignored) |
+| `GET /api/payments/:id` | Logged in | One payment; 403 for another workshop's payment |
+| `GET /api/payments/workshops` | Supplier | Workshop id and name for the payment form |
+
+**Payment transaction** (`PaymentService.record()`, sequence diagram `docs/uml/sequence-payment.puml`):
+
+1. Refuse a future `receivedAt` (422) and an unknown workshop (404).
+2. Lock the workshop's `CreditAccount` row with `CreditApprovalService.lockAccount()`: the same lock as
+   approval and delivery, so two payments (or a payment and a delivery) of one workshop run one after the
+   other and cannot allocate the same open amount twice (D-30).
+3. Read the workshop's invoices; each open amount comes from the `Invoice` read model (Phase 2).
+4. `FifoAllocationStrategy.allocate(amount, openInvoices)` → allocations and remainder (section 3.3).
+5. Save the `Payment` with its `PaymentAllocation` rows; build the entry with
+   `LedgerEntryFactory.payment()` (−amount) and append it; write the `PAYMENT_RECORDED` audit record
+   (with the allocations and the unallocated amount); commit.
+6. After the commit, publish `PaymentRecordedEvent`; the notification listener tells the workshop how
+   much was recorded and how much was kept as credit.
+
+**Advances:** the unallocated part of a payment is not stored; it is `amount − SUM(allocations)`
+(`payments/domain/payment-balance.ts`). The ledger already holds the whole payment, so the balance shows
+the credit (it goes below zero when nothing is owed). When an invoice is issued,
+`OrderService.deliver()` calls `PaymentService.applyAdvances(workshopId, actorId, tx)` **in the delivery
+transaction**, right after `InvoicingService.issueForDelivery()`. It runs the same strategy for each
+payment with an unallocated part (oldest first), appends new `PaymentAllocation` rows and writes an
+`ADVANCE_APPLIED` audit record. No ledger entry is added: no money moves, only the invoice's open amount
+and status change. The invoice and the use of the advance are saved together or not at all (D-31).
+Allocation rows are only ever added, never changed (D-32).
+
+**Module dependencies:** `PaymentsModule` imports `LedgerModule` (factory, ledger repository),
+`InvoicingModule` (invoice repository) and `CreditModule` (account lock), and exports `PaymentService`.
+`OrdersModule` imports `PaymentsModule` for the delivery. There is no cycle, because none of the modules
+payments imports depends on orders.
+
+**Domain classes:** `PaymentAllocationStrategy` and `FifoAllocationStrategy` (Strategy pattern),
+`unallocatedAmount()`; amounts are `Money` throughout.
+
+**Repositories:** `PaymentRepository` (`create` with allocations, `addAllocations`, `findById`,
+`findMany`, `findByWorkshop`) and `WorkshopLookup` (read-only id and name), with Prisma implementations
+in `payments/repositories/`.
+
+**Screens** (`apps/web/src/pages/payments/`): `PaymentsPage.tsx` (supplier: choose a workshop, see its
+open invoices in the order they will be paid, record a payment with amount in TRY, method, reference and
+optional date; the result shows each allocation and the credit kept; recent payments with their
+allocations). The amount typed in lira is turned into kuruş as text (`parseLiraToKurus` in
+`apps/web/src/api/money.ts`), never through floating-point arithmetic.

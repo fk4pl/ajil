@@ -106,7 +106,17 @@ package "Repository interfaces" {
     + balanceOf(workshopId, tx?)
     + findByWorkshop(workshopId)
   }
-  interface PaymentRepository
+  interface PaymentRepository {
+    + findById(id, tx?)
+    + findMany(filter)
+    + findByWorkshop(workshopId, tx?)
+    + create(payment, tx?)
+    + addAllocations(paymentId, allocations, tx?)
+  }
+  interface WorkshopLookup {
+    + findAll()
+    + findById(id, tx?)
+  }
   interface ReturnRepository {
     + returnedQuantity(invoiceLineId, tx?)
   }
@@ -309,6 +319,50 @@ package "orders (State)" {
   OrderService ..> OrderRejectedEvent : publishes
   OrderService --> InvoicingService : deliver() calls\nissueForDelivery()
   OrderService ..> InvoiceIssuedEvent : publishes
+  OrderService --> PaymentService : deliver() calls\napplyAdvances(tx)
+}
+
+package "payments (Strategy)" {
+  interface PaymentAllocationStrategy <<strategy>> {
+    + allocate(amount: Money, openInvoices): AllocationPlan
+  }
+  class FifoAllocationStrategy {
+    + allocate(amount, openInvoices): AllocationPlan
+    - oldestFirst(invoices)
+  }
+  class OpenInvoice <<interface>> {
+    + invoiceId
+    + number
+    + issueDate
+    + dueDate
+    + openAmount: Money
+  }
+  class AllocationPlan <<interface>> {
+    + allocations: {invoiceId, amount: Money}[]
+    + remainder: Money
+  }
+  class PaymentService {
+    + record(user, dto)
+    + applyAdvances(workshopId, actorId, tx)
+    + list(user, query)
+    + get(user, id)
+    + listWorkshops()
+    - openInvoices(workshopId, tx)
+  }
+  PaymentAllocationStrategy <|.. FifoAllocationStrategy
+  PaymentAllocationStrategy ..> OpenInvoice
+  PaymentAllocationStrategy ..> AllocationPlan
+  AllocationPlan ..> Money
+  PaymentService --> PaymentAllocationStrategy : <<inject PAYMENT_ALLOCATION_STRATEGY>>
+  PaymentService --> PaymentRepository : <<inject PAYMENT_REPOSITORY>>
+  PaymentService --> InvoiceRepository : <<inject INVOICE_REPOSITORY>>
+  PaymentService --> WorkshopLookup : <<inject WORKSHOP_LOOKUP>>
+  PaymentService --> LedgerEntryFactory
+  PaymentService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
+  PaymentService --> CreditApprovalService : lockAccount()
+  PaymentService --> TransactionRunner
+  PaymentService ..> Invoice : openAmount
+  PaymentService ..> PaymentRecordedEvent : publishes
 }
 
 package "notifications (Observer)" {
@@ -316,11 +370,13 @@ package "notifications (Observer)" {
     + onOrderApproved(event) <<OnEvent order.approved>>
     + onOrderRejected(event) <<OnEvent order.rejected>>
     + onInvoiceIssued(event) <<OnEvent invoice.issued>>
+    + onPaymentRecorded(event) <<OnEvent payment.recorded>>
     - notify(notification)
   }
   DomainEventNotificationListener ..> OrderApprovedEvent : observes
   DomainEventNotificationListener ..> OrderRejectedEvent : observes
   DomainEventNotificationListener ..> InvoiceIssuedEvent : observes
+  DomainEventNotificationListener ..> PaymentRecordedEvent : observes
   DomainEventNotificationListener --> NotificationRepository : <<inject NOTIFICATION_REPOSITORY>>
 }
 @enduml

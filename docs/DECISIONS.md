@@ -161,3 +161,31 @@ All other libraries are the ones listed in the technology section of the project
 - **What:** `Invoice.openAmount` is clamped at zero. If a return is received after the invoice was fully paid, the invoice shows `PAID` with 0 open, and the excess appears as workshop credit in the ledger (the `RETURN_CREDIT` entry makes the balance negative).
 - **Why:** CLAUDE.md: "If the invoice is already paid, the excess becomes workshop credit." Credit belongs to the account, not to one invoice; FIFO allocation (Phase 3) must never see a negative open amount.
 - **Alternative:** Allowing negative open amounts (the same credit would be visible both on the invoice and in the balance).
+
+## Phase 3: Payments
+
+### D-30: A payment locks the same credit account row as approvals and deliveries
+- **What:** `PaymentService.record()` starts with `CreditApprovalService.lockAccount(workshopId, tx)` (`SELECT ... FOR UPDATE` on the workshop's `CreditAccount`) before it reads the open invoices. The payments module imports the credit module for this one method.
+- **Why:** FIFO reads each invoice's open amount and then writes allocations. Without a lock, two payments recorded at the same moment would both see the same invoice as open and pay it twice (the integration test sends two payments at once and checks that the invoice is paid exactly once and the other payment becomes credit). Using the same row as approval and delivery also orders a payment and a delivery of the same workshop, which matters for advances (D-31). The lock is per workshop, so payments of different workshops do not wait for each other.
+- **Alternative:** A separate lock (a new table or an advisory lock: more raw SQL), `SERIALIZABLE` transactions with a retry loop (more code and harder to explain), or a unique/check constraint on allocations (PostgreSQL cannot check "sum of allocations ≤ invoice amount" with a simple constraint).
+
+### D-31: Advances are applied in the delivery transaction, not by an Observer
+- **What:** When a workshop has an advance (an earlier payment with an unallocated part) and a new invoice is issued, `OrderService.deliver()` calls `PaymentService.applyAdvances(workshopId, actorId, tx)` inside its own transaction, right after `InvoicingService.issueForDelivery()`. The orders module imports the payments module; payments does not import orders, so there is no cycle.
+- **Why not an Observer:** Using the advance is part of keeping balances correct, not an optional side effect like a notification. An `InvoiceIssued` listener runs *after* the delivery has committed, in its own transaction, and by design (D-27) it catches and logs its errors. If it failed, the invoice would stay `OPEN` although the workshop had already paid in advance, the overdue rule could later hold the workshop for an invoice it does not owe, and nothing would retry. In the same transaction, the invoice and its allocations are saved together or not at all, and the account lock the delivery already holds (D-30) protects the allocation from a payment recorded at the same moment.
+- **Why in orders, not in invoicing:** the delivery transaction is owned by `OrderService.deliver()` (D-23). Invoicing cannot call payments, because payments needs the invoice repository (invoicing → payments → invoicing would be a cycle).
+- **Alternative:** An `InvoiceIssued` listener in the payments module (no change to orders, but not atomic, see above); applying advances only when the next payment arrives (simple, but the new invoice would look unpaid until then); or leaving the advance only in the ledger (the balance would be right but invoice statuses and the overdue rule would be wrong).
+
+### D-32: The advance is derived, and allocations are only ever added
+- **What:** There is no "advance" or "credit" column. A payment's unallocated part is `amount − SUM(its allocations)` (`payments/domain/payment-balance.ts`). Using an advance later appends new `PaymentAllocation` rows to the old payment; existing rows are never updated or deleted, and no ledger entry is written for it.
+- **Why:** Same idea as the ledger (rules 2 and 3): stored totals can drift, derived ones cannot. The history stays visible (when each part of a payment was applied, also in the `ADVANCE_APPLIED` audit record). No money moves when an advance is used, so the ledger balance must not change; only invoice open amounts do.
+- **Alternative:** A `creditBalance` column on the workshop or an `unallocated` column on the payment (faster to read, but it would have to be kept in sync with every allocation), or a "transfer" ledger entry pair for each use of an advance (adds rows that cancel out and make the statement harder to read).
+
+### D-33: No payment correction endpoint yet; return credits are not allocated by payments
+- **What:** A recorded payment cannot be changed or cancelled through the API. A wrong or bounced payment would need a `REVERSAL` ledger entry (`LedgerEntryFactory.reversal()`, D-28) together with removing its allocations, which is not built. Also, `applyAdvances()` only spends unallocated *payments*; credit created by a return on an already paid invoice (Phase 4) stays as ledger credit.
+- **Why:** Reversing a payment changes which invoices are paid; doing it right needs its own use case, permissions and tests, which is outside Phase 3. Keeping the scope small keeps Phase 3 explainable. The Phase 4 owner decides how return credit is used.
+- **Alternative:** Allow deleting a payment (breaks the append-only rule and the audit trail) or a generic reversal endpoint (the ledger and the allocations would disagree).
+
+### D-34: The payment date may be in the past but not in the future
+- **What:** `receivedAt` is optional (default now). A date in the future returns `422 INVALID_PAYMENT_DATE`, the same way a future delivery date does. The ledger entry uses `receivedAt` as its date, so the statement shows the payment when the money arrived.
+- **Why:** Staff often record a bank transfer a day or two after it arrived. A future date would let money appear in the statement before it exists. It is a business rule, not a format error, so it is a 422 from the service, not a 400 from the DTO.
+- **Alternative:** Always "now" (simpler, but the statement would show the wrong day for late entries).
