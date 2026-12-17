@@ -1,7 +1,7 @@
 import { api } from '../../api/client';
 import type { Order } from '../orders/ordersApi';
 
-/** Derived on the server from payments and returns; never stored. */
+/** Derived on the server from payment and return credit allocations; never stored. */
 export type InvoiceStatus = 'OPEN' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE';
 
 /** Amounts are integer kuruş. */
