@@ -83,7 +83,10 @@ export class ReturnReceivedEvent extends DomainEvent {
     workshopId: string,
     readonly returnId: string,
     readonly invoiceId: string,
+    readonly invoiceNumber: string,
     readonly creditAmount: number,
+    /** Part of the credit that did not cover any invoice (kept as workshop credit). */
+    readonly unusedCredit: number,
   ) {
     super(actorId, workshopId);
   }
