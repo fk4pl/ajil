@@ -228,6 +228,7 @@ model Invoice {
   lines         InvoiceLine[]
   allocations   PaymentAllocation[]
   returns       Return[]
+  returnCredits ReturnCreditAllocation[]
   notifications Notification[]
 
   @@index([workshopId, dueDate])
@@ -323,6 +324,7 @@ model Return {
   decidedBy   User?        @relation("ReturnDecidedBy", fields: [decidedById], references: [id])
   receivedBy  User?        @relation("ReturnReceivedBy", fields: [receivedById], references: [id])
   lines       ReturnLine[]
+  allocations ReturnCreditAllocation[]
 
   @@index([invoiceId])
   @@index([workshopId])
@@ -339,6 +341,23 @@ model ReturnLine {
   invoiceLine InvoiceLine @relation(fields: [invoiceLineId], references: [id])
 
   @@index([invoiceLineId])
+}
+
+/// How much of a received return's credit went to which invoice: first its
+/// own invoice, then other open invoices (FIFO). The unallocated part of a
+/// return is workshop credit, used on the next invoices. Rows are only added.
+model ReturnCreditAllocation {
+  id        String   @id @default(uuid())
+  returnId  String
+  invoiceId String
+  amount    Int // kuruş
+  createdAt DateTime @default(now())
+
+  return  Return  @relation(fields: [returnId], references: [id])
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId])
+  @@index([returnId])
 }
 
 // ---------------------------------------------------------------------------

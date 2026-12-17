@@ -585,7 +585,7 @@ class DemoSeeder {
     });
   }
 
-  /** A return that went REQUESTED -> APPROVED -> RECEIVED, with a RETURN_CREDIT entry. */
+  /** A return that went REQUESTED -> APPROVED -> RECEIVED, with its credit allocation and a RETURN_CREDIT entry. */
   private async receivedReturn(
     workshop: Workshop,
     user: User,
@@ -613,6 +613,8 @@ class DemoSeeder {
         receivedById: this.staff.id,
         receivedAt,
         lines: { create: [{ invoiceLineId: invoiceLine.id, quantity, amount }] },
+        // The invoice is still open, so the whole credit goes to it (see ReturnService.receive).
+        allocations: { create: [{ invoiceId, amount, createdAt: receivedAt }] },
       },
     });
     await this.ledger(workshop.id, LedgerEntryType.RETURN_CREDIT, -amount,
