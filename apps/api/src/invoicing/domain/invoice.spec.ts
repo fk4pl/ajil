@@ -8,7 +8,7 @@ function invoice(
   amount: number,
   dueInDays: number,
   paid: number[] = [],
-  returns: { status: string; amounts: number[] }[] = [],
+  returnCredits: number[] = [],
 ): Invoice {
   const data: InvoiceData = {
     id: 'inv',
@@ -18,39 +18,29 @@ function invoice(
     dueDate: daysFromNow(dueInDays),
     amount,
     allocations: paid.map((p) => ({ amount: p })),
-    returns: returns.map((r) => ({
-      status: r.status,
-      lines: r.amounts.map((a) => ({ amount: a })),
-    })),
+    returnCredits: returnCredits.map((c) => ({ amount: c })),
   };
   return Invoice.from(data);
 }
 
 describe('Invoice (derived open amount and status)', () => {
   describe('open amount', () => {
-    it('subtracts payment allocations and received return credits from the amount', () => {
-      const inv = invoice(10_000, 10, [3_000], [{ status: 'RECEIVED', amounts: [1_000, 500] }]);
+    it('subtracts payment allocations and return credit allocations from the amount', () => {
+      const inv = invoice(10_000, 10, [3_000], [1_000, 500]);
       expect(inv.paidAmount.toKurus()).toBe(3_000);
       expect(inv.returnedAmount.toKurus()).toBe(1_500);
       expect(inv.openAmount.toKurus()).toBe(5_500);
     });
 
-    it('ignores returns that are requested, approved or rejected but not received', () => {
-      const inv = invoice(
-        10_000,
-        10,
-        [],
-        [
-          { status: 'REQUESTED', amounts: [100] },
-          { status: 'APPROVED', amounts: [200] },
-          { status: 'REJECTED', amounts: [300] },
-        ],
-      );
-      expect(inv.openAmount.toKurus()).toBe(10_000);
+    it('is paid by return credit alone, e.g. credit left over from a return on another invoice', () => {
+      const inv = invoice(10_000, -40, [], [10_000]);
+      expect(inv.openAmount.toKurus()).toBe(0);
+      expect(inv.status(now)).toBe(InvoiceStatus.PAID);
+      expect(inv.overdueDays(now)).toBe(0);
     });
 
-    it('never goes below zero when a return arrives after full payment', () => {
-      const inv = invoice(10_000, 10, [10_000], [{ status: 'RECEIVED', amounts: [2_000] }]);
+    it('never goes below zero, even if the allocations were too large', () => {
+      const inv = invoice(10_000, 10, [10_000], [2_000]);
       expect(inv.openAmount.toKurus()).toBe(0);
     });
   });

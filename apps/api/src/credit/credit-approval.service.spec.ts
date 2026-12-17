@@ -110,7 +110,7 @@ function overdueInvoice(daysOverdue: number): InvoiceWithDetails {
     createdAt: new Date(),
     lines: [],
     allocations: [],
-    returns: [],
+    returnCredits: [],
   };
 }
 
