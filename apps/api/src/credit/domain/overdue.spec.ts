@@ -1,4 +1,3 @@
-import { ReturnStatus } from '@prisma/client';
 import type { InvoiceWithDetails } from '../../invoicing/repositories/invoice.repository';
 import { oldestOverdueDays } from './overdue';
 
@@ -9,7 +8,7 @@ function invoice(
   amount: number,
   dueDate: Date,
   paid: number[] = [],
-  returns: { status: ReturnStatus; amounts: number[] }[] = [],
+  returnCredits: number[] = [],
 ): InvoiceWithDetails {
   return {
     id: 'inv',
@@ -29,26 +28,12 @@ function invoice(
       amount: p,
       createdAt: today,
     })),
-    returns: returns.map((r, i) => ({
-      id: `r${i}`,
+    returnCredits: returnCredits.map((c, i) => ({
+      id: `rc${i}`,
+      returnId: 'r',
       invoiceId: 'inv',
-      workshopId: 'w1',
-      status: r.status,
-      reason: 'x',
-      requestedById: 'u1',
+      amount: c,
       createdAt: today,
-      decidedById: null,
-      decidedAt: null,
-      rejectionReason: null,
-      receivedById: null,
-      receivedAt: null,
-      lines: r.amounts.map((amount, j) => ({
-        id: `rl${j}`,
-        returnId: `r${i}`,
-        invoiceLineId: 'il',
-        quantity: 1,
-        amount,
-      })),
     })),
   };
 }
@@ -61,6 +46,10 @@ describe('Oldest overdue days (credit check input)', () => {
 
   it('ignores fully paid invoices even if their due date has passed', () => {
     expect(oldestOverdueDays([invoice(1_000, daysAgo(40), [1_000])], today)).toBe(0);
+  });
+
+  it('ignores an overdue invoice that was covered by return credit', () => {
+    expect(oldestOverdueDays([invoice(1_000, daysAgo(40), [400], [600])], today)).toBe(0);
   });
 
   it('returns 0 when invoices are not due yet', () => {

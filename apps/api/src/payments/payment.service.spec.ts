@@ -127,7 +127,7 @@ function invoiceRow(id: string, dueDay: number, amount: number, paid = 0): Invoi
     allocations: paid
       ? [{ id: `${id}-p`, paymentId: 'x', invoiceId: id, amount: paid, createdAt: day(1) }]
       : [],
-    returns: [],
+    returnCredits: [],
   } as InvoiceWithDetails;
 }
 

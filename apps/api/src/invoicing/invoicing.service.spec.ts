@@ -180,7 +180,7 @@ describe('InvoicingService reading invoices', () => {
         amount,
         createdAt: now,
       })),
-      returns: [],
+      returnCredits: [],
     }) as unknown as InvoiceForDisplay;
 
   const rows = [

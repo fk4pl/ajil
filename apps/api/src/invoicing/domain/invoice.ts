@@ -14,7 +14,8 @@ export type InvoiceStatus = (typeof InvoiceStatus)[keyof typeof InvoiceStatus];
 
 /**
  * The invoice data the calculation needs (amounts in kuruş). A row loaded
- * with its allocations and returns (InvoiceWithDetails) fits this shape.
+ * with its payment and return credit allocations (InvoiceWithDetails) fits
+ * this shape.
  */
 export interface InvoiceData {
   id: string;
@@ -24,13 +25,14 @@ export interface InvoiceData {
   dueDate: Date;
   amount: number;
   allocations: { amount: number }[];
-  returns: { status: string; lines: { amount: number }[] }[];
+  /** Return credit applied to this invoice, from its own returns or from other ones. */
+  returnCredits: { amount: number }[];
 }
 
 /**
  * Read model of an invoice with the rules for its open amount and status.
  * Nothing here is stored: it is calculated every time from the payment
- * allocations and received returns, so it can never go out of sync.
+ * allocations and return credit allocations, so it can never go out of sync.
  */
 export class Invoice {
   private constructor(private readonly data: InvoiceData) {}
@@ -67,20 +69,19 @@ export class Invoice {
     return Money.sum(this.data.allocations.map((a) => Money.fromKurus(a.amount)));
   }
 
-  /** Credits of returns that were physically RECEIVED (Phase 4). */
+  /**
+   * Return credit applied to this invoice (Phase 4). A received return credits
+   * its own invoice first; what is left goes to other open invoices, so this
+   * can include credit from a return on another invoice.
+   */
   get returnedAmount(): Money {
-    return Money.sum(
-      this.data.returns
-        .filter((r) => r.status === 'RECEIVED')
-        .flatMap((r) => r.lines)
-        .map((line) => Money.fromKurus(line.amount)),
-    );
+    return Money.sum(this.data.returnCredits.map((c) => Money.fromKurus(c.amount)));
   }
 
   /**
-   * open amount = amount − payment allocations − return credits.
-   * Never below zero: if a return arrives after the invoice was paid, the
-   * excess is workshop credit in the ledger, not a negative invoice.
+   * open amount = amount − payment allocations − return credit allocations.
+   * Allocations never exceed the open amount, so this cannot go below zero;
+   * the check is only a safety net.
    */
   get openAmount(): Money {
     const open = this.amount.subtract(this.paidAmount).subtract(this.returnedAmount);

@@ -1,5 +1,10 @@
 // Pattern: Repository, see docs/DESIGN.md
-import type { Invoice, InvoiceLine, PaymentAllocation, Return, ReturnLine } from '@prisma/client';
+import type {
+  Invoice,
+  InvoiceLine,
+  PaymentAllocation,
+  ReturnCreditAllocation,
+} from '@prisma/client';
 import type { Money } from '../../shared/domain/money';
 import { TransactionClient } from '../../shared/persistence/transaction-runner';
 
@@ -9,7 +14,7 @@ export const INVOICE_REPOSITORY = Symbol('INVOICE_REPOSITORY');
 export type InvoiceWithDetails = Invoice & {
   lines: InvoiceLine[];
   allocations: PaymentAllocation[];
-  returns: (Return & { lines: ReturnLine[] })[];
+  returnCredits: ReturnCreditAllocation[];
 };
 
 /** An invoice with the names needed for display (product and workshop names). */
