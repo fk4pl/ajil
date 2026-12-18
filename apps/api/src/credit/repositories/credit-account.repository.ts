@@ -1,6 +1,6 @@
 // Pattern: Repository, see docs/DESIGN.md
-// Owner: Phase 1 (credit) / Phase 5 (limit history). Extend as needed.
-import type { CreditAccount, CreditLimitChange, WorkshopStatus } from '@prisma/client';
+// Owner: Phase 1 (credit). Limit changes and their history: CreditLimitRepository (Phase 5).
+import type { CreditAccount, WorkshopStatus } from '@prisma/client';
 import { TransactionClient } from '../../shared/persistence/transaction-runner';
 
 export const CREDIT_ACCOUNT_REPOSITORY = Symbol('CREDIT_ACCOUNT_REPOSITORY');
@@ -23,5 +23,6 @@ export interface CreditAccountRepository {
     workshopId: string,
     tx: TransactionClient,
   ): Promise<CreditAccountWithWorkshop | null>;
-  findLimitHistory(workshopId: string): Promise<CreditLimitChange[]>;
+  /** Every credit account, by workshop name (overview screens). */
+  findAll(): Promise<CreditAccountWithWorkshop[]>;
 }

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { CreditLimitChange } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TransactionClient } from '../../shared/persistence/transaction-runner';
 import { CreditAccountRepository, CreditAccountWithWorkshop } from './credit-account.repository';
@@ -33,10 +32,10 @@ export class PrismaCreditAccountRepository implements CreditAccountRepository {
     return this.findByWorkshopId(workshopId, tx);
   }
 
-  findLimitHistory(workshopId: string): Promise<CreditLimitChange[]> {
-    return this.prisma.creditLimitChange.findMany({
-      where: { workshopId },
-      orderBy: { changedAt: 'desc' },
+  findAll(): Promise<CreditAccountWithWorkshop[]> {
+    return this.prisma.creditAccount.findMany({
+      include: WITH_WORKSHOP,
+      orderBy: { workshop: { name: 'asc' } },
     });
   }
 }
