@@ -33,6 +33,6 @@ import { PrismaCreditPolicyRepository } from './repositories/prisma-credit-polic
     { provide: CREDIT_ACCOUNT_REPOSITORY, useClass: PrismaCreditAccountRepository },
     { provide: CREDIT_POLICY_REPOSITORY, useClass: PrismaCreditPolicyRepository },
   ],
-  exports: [CreditApprovalService],
+  exports: [CreditApprovalService, CREDIT_ACCOUNT_REPOSITORY, CREDIT_POLICY_REPOSITORY],
 })
 export class CreditModule {}
