@@ -211,3 +211,40 @@ All other libraries are the ones listed in the technology section of the project
 - **What:** A return line's amount is the invoice line's `unitPrice × quantity`, fixed when the request is made. A return is received as a whole; if only some parts arrive, staff reject the request and the workshop requests the parts that did arrive.
 - **Why:** The workshop must get back what it was charged, not today's catalogue price. Receiving a whole return keeps the state machine and the credit calculation simple and explainable.
 - **Alternative:** Current catalogue price (wrong after a price change); a received quantity per line (more realistic, but needs a partially received state and a second credit calculation).
+
+## Phase 5: Reminders and dashboard
+
+### D-39: Reminders and the dashboard use the Invoice domain class, not a separate SQL calculation
+- **What:** The reminder job (`notifications/domain/invoice-reminder.ts`) and the dashboard's overdue amount (`reports/domain/receivables.ts`) load the invoices with their payment and return credit allocations (`InvoiceRepository.findMany`) and ask `Invoice.from(row)` for `status(now)` and `openAmount`. There is no SQL query that computes an open amount or a status.
+- **Why:** The open amount must include payments, advances (D-31) and return credit (D-35). That rule already lives in one tested class; a second copy in SQL would sooner or later disagree with it, for example by sending a reminder for an invoice paid by an advance. The integration test checks exactly this case (an advance pays the invoice on delivery; the job then sends no reminder for it), and the dashboard test checks that the overdue amount equals the open amounts on the invoice screen.
+- **Alternative:** A `SUM` query with `GROUP BY` over invoices and allocations (faster on very large data, but a second implementation of the rule). With one supplier and a few thousand invoices, loading them is fast enough; if it ever is not, the repository can filter to invoices that are not fully allocated before the domain class decides.
+
+### D-40: "Today" and the cron time are in Europe/Istanbul
+- **What:** `shared/domain/business-calendar.ts` gives `businessDate(at)` (the Istanbul calendar date) and `daysBetween()`. The reminder rule counts "due in N days" and builds the dedup key with Istanbul dates. The job is `@Cron('0 8 * * *', { timeZone: 'Europe/Istanbul' })`.
+- **Why:** The supplier and the workshops work in Turkey. A server in UTC would think 01:30 in Istanbul is still "yesterday", so a reminder could be one day off and the dedup key would allow a second reminder on the same local day. With the time zone written in the code, the result does not depend on the server's settings. A unit test checks the case where the UTC date and the Istanbul date differ.
+- **Alternative:** Use the server's local time (works only if every server is configured for Istanbul) or UTC dates (one day off for three hours every night). `Intl.DateTimeFormat` is built into Node, so no date library was added.
+
+### D-41: Duplicate reminders are stopped by a unique key, not by checking first
+- **What:** Each reminder has the key `TYPE:<invoiceId>:<Istanbul date>`. The repository stores it per user (`…:<userId>`, because a workshop can have several users) in the unique `Notification.dedupKey` column and inserts with `skipDuplicates`. The job reports how many notifications were really created (0 on a second run).
+- **Why:** The scheduled job and the admin's button can run on the same day, even at the same time. A unique index makes "at most one per invoice, user and day" a database guarantee; "check, then insert" would let two simultaneous runs both pass the check.
+- **Alternative:** Query for an existing notification first (race condition, see above) or a "last run date" table (would block the button after the morning run, which is exactly what the demo needs to work).
+
+### D-42: The admin's "run now" button calls the same use case as the scheduler
+- **What:** `POST /api/notifications/reminders/run` (admin only) and `ReminderJob.runDaily()` both call `ReminderService.run(actorId)`. The audit log records `REMINDER_JOB_RUN` (actor null) or `REMINDER_JOB_RUN_MANUALLY` (the admin). The cron is disabled when `NODE_ENV=test`; the integration tests start the job through the endpoint.
+- **Why:** The demo shows exactly what the morning job does, and both paths are covered by the same tests. Thanks to D-41, pressing the button is always safe.
+- **Alternative:** A separate "demo" code path (could behave differently from the real job).
+
+### D-43: "Near the limit" means exposure at or above 80% of the limit
+- **What:** `reports/domain/credit-usage.ts`: `NEAR_LIMIT_USAGE_PERCENT = 80`; a workshop is near its limit when `exposure × 100 ≥ limit × 80` and exposure is positive. Exposure uses the same formula as the credit check (ledger balance + approved, not delivered orders), so a workshop with an advance is never flagged.
+- **Why:** The team chose 80% as a simple, explainable threshold. Comparing integers avoids rounding. The constant is in one place, so it is easy to change.
+- **Alternative:** A fixed amount (e.g. "less than 5,000 TRY available"; unfair to small and large limits alike) or a setting in the credit policy (more flexible, but a schema change for a display-only value).
+
+### D-44: The credit account overview lives in the reports module
+- **What:** `GET /api/reports/credit-accounts` (limit, balance, exposure, available, usage per workshop) and the dashboard are served by `ReportsService`, which reads through the credit, ledger, orders and invoicing repositories and owns no table. Changing limits and policies stays in the credit module.
+- **Why:** Exposure needs the orders module's `sumApprovedNotDelivered`, and the orders module already imports credit; credit importing orders would be a cycle. Reports is the read side that may depend on everything.
+- **Alternative:** Pass the orders total into the credit module through a new interface (more code for the same result) or compute "approved, not delivered" in a credit repository query (a second copy of an orders rule).
+
+### D-45: Policy changes are new versions that cannot start in the past; limit changes are history rows
+- **What:** `POST /api/credit/policies` (admin) adds version n+1. `nextPolicyVersion()` (`credit/domain/policy-version.ts`) refuses a start date in the past (`POLICY_RETROACTIVE`) or before the latest version (`POLICY_ORDER`); no endpoint updates or deletes a policy. `PATCH /api/credit/accounts/:workshopId/limit` (admin, with a reason) locks the credit account row, updates the limit and appends a `CreditLimitChange` row in one transaction. Limit changes use a new small `CreditLimitRepository` instead of growing `CreditAccountRepository`.
+- **Why:** Rule 6: changes are not retroactive. Every order snapshot names the policy version it used, so old versions must stay as they were. Invoices keep their stored due date, so neither change moves an existing due date (integration test). Taking the same row lock as an approval means an approval running at the same moment uses either the old or the new limit, never a mix. The separate repository keeps the credit check's interface small (Interface Segregation).
+- **Alternative:** Edit the policy row in place (past decisions could no longer be explained) or allow a past start date (would change which rules "applied" to decisions already made).
