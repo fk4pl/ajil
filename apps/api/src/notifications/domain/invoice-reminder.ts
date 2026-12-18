@@ -50,14 +50,24 @@ export function reminderFor(
   if (status === InvoiceStatus.OVERDUE) {
     const days = invoice.overdueDays(now);
     const late = days > 0 ? `${days} day${days === 1 ? '' : 's'} overdue` : 'overdue';
-    return build('INVOICE_OVERDUE', data, open, today,
-      `Invoice ${data.number} is ${late} (due ${dueDay}). Open amount: ${lira(open)}.`);
+    return build(
+      'INVOICE_OVERDUE',
+      data,
+      open,
+      today,
+      `Invoice ${data.number} is ${late} (due ${dueDay}). Open amount: ${lira(open)}.`,
+    );
   }
 
   const daysLeft = daysBetween(today, dueDay);
   if (daysLeft > dueSoonDays) return null;
-  return build('INVOICE_DUE_SOON', data, open, today,
-    `Invoice ${data.number} is due ${whenDue(daysLeft)} (${dueDay}). Open amount: ${lira(open)}.`);
+  return build(
+    'INVOICE_DUE_SOON',
+    data,
+    open,
+    today,
+    `Invoice ${data.number} is due ${whenDue(daysLeft)} (${dueDay}). Open amount: ${lira(open)}.`,
+  );
 }
 
 function build(

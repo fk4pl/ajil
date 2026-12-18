@@ -80,7 +80,11 @@ describe('ReportsService', () => {
       usagePercent: 85,
       nearLimit: true,
     });
-    expect(accounts[1]).toMatchObject({ workshopId: 'clean', available: 105_000, nearLimit: false });
+    expect(accounts[1]).toMatchObject({
+      workshopId: 'clean',
+      available: 105_000,
+      nearLimit: false,
+    });
   });
 
   it('builds the dashboard figures from the ledger, the invoices and the orders', async () => {

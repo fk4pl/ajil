@@ -12,7 +12,10 @@ import {
 export class PrismaCreditLimitRepository implements CreditLimitRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async changeLimit(change: NewCreditLimitChange, tx: TransactionClient): Promise<CreditLimitChange> {
+  async changeLimit(
+    change: NewCreditLimitChange,
+    tx: TransactionClient,
+  ): Promise<CreditLimitChange> {
     await tx.creditAccount.update({
       where: { workshopId: change.workshopId },
       data: { creditLimit: change.newLimit },
