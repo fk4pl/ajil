@@ -1,0 +1,26 @@
+@startuml state-return
+title Ajil – Return lifecycle (State pattern, Phase 4)
+' Each state is a class in apps/api/src/returns/domain/states/.
+' Any transition not drawn here throws IllegalReturnTransitionError (HTTP 409).
+
+[*] --> REQUESTED : workshop requests a return\n(ProductReturn.request)\n[quantity ≤ invoiced − already returned]
+
+REQUESTED --> APPROVED : approve (supplier)
+REQUESTED --> REJECTED : reject (supplier)\n/ reason entered by staff
+APPROVED --> RECEIVED : receive (supplier)\n/ RETURN_CREDIT ledger entry (−amount)\n+ credit allocations
+
+REJECTED --> [*]
+RECEIVED --> [*]
+
+state REQUESTED : ReturnRequestedState\nreserves its quantity
+state APPROVED : ReturnApprovedState\nwaiting for the parts
+state REJECTED : ReturnRejectedState (final)\nquantity can be requested again
+state RECEIVED : ReturnReceivedState (final)
+
+note right of RECEIVED
+  Credit goes to the return's own invoice
+  first, then to other open invoices (FIFO).
+  The rest is unused credit, applied to the
+  next invoice on delivery.
+end note
+@enduml

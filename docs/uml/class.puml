@@ -57,15 +57,24 @@ package "shared/events (Observer)" {
     + amount
     + unallocatedAmount
   }
+  class ReturnDecidedEvent {
+    + returnId
+    + invoiceNumber
+    + approved
+    + rejectionReason
+  }
   class ReturnReceivedEvent {
     + returnId
     + invoiceId
+    + invoiceNumber
     + creditAmount
+    + unusedCredit
   }
   DomainEvent <|-- OrderApprovedEvent
   DomainEvent <|-- OrderRejectedEvent
   DomainEvent <|-- InvoiceIssuedEvent
   DomainEvent <|-- PaymentRecordedEvent
+  DomainEvent <|-- ReturnDecidedEvent
   DomainEvent <|-- ReturnReceivedEvent
 }
 
@@ -118,7 +127,13 @@ package "Repository interfaces" {
     + findById(id, tx?)
   }
   interface ReturnRepository {
-    + returnedQuantity(invoiceLineId, tx?)
+    + findById(id, tx?)
+    + findMany(filter)
+    + findReceivedByWorkshop(workshopId, tx?)
+    + returnedQuantities(invoiceId, tx?)
+    + create(ret: ProductReturn, tx?)
+    + save(ret, previousStatus, tx?)
+    + addCreditAllocations(returnId, allocations, tx?)
   }
   interface NotificationRepository {
     + createForWorkshopUsers(notification, tx?)
@@ -184,7 +199,7 @@ package "invoicing" {
   class Invoice <<read model>> {
     + amount: Money
     + paidAmount: Money
-    + returnedAmount: Money
+    + returnedAmount: Money <<return credit allocations>>
     + openAmount: Money
     + {static} from(data): Invoice
     + {static} dueDateFor(issueDate, termDays): Date
@@ -320,6 +335,7 @@ package "orders (State)" {
   OrderService --> InvoicingService : deliver() calls\nissueForDelivery()
   OrderService ..> InvoiceIssuedEvent : publishes
   OrderService --> PaymentService : deliver() calls\napplyAdvances(tx)
+  OrderService --> ReturnCreditService : deliver() calls\napplyToOpenInvoices(tx)
 }
 
 package "payments (Strategy)" {
@@ -365,18 +381,86 @@ package "payments (Strategy)" {
   PaymentService ..> PaymentRecordedEvent : publishes
 }
 
+package "returns (State)" {
+  abstract class ReturnState <<state>> {
+    + status: ReturnStatus
+    + approve(): ReturnState
+    + reject(): ReturnState
+    + receive(): ReturnState
+    + isFinal(): boolean
+  }
+  class ReturnRequestedState
+  class ReturnApprovedState
+  class ReturnRejectedState
+  class ReturnReceivedState
+  class IllegalReturnTransitionError
+  class ProductReturn <<aggregate>> {
+    + lines: ReturnLine[]
+    + totalAmount: Money
+    + {static} request(input): ProductReturn
+    + {static} restore(data): ProductReturn
+    + approve(by, at)
+    + reject(by, reason, at)
+    + receive(by, at)
+  }
+  class "return-credit.ts" as ReturnCreditFns <<functions>> {
+    + planReturnCredit(credit, ownInvoiceId, open, strategy): AllocationPlan
+    + unusedReturnCredit(ret): Money
+  }
+  class ReturnService {
+    + request(user, dto)
+    + approve(user, id)
+    + reject(user, id, reason)
+    + receive(user, id)
+    + list(user, query)
+    + get(user, id)
+    + returnableLines(user, invoiceId)
+  }
+  class ReturnCreditService {
+    + allocateReceived(ret, tx): AllocationPlan
+    + applyToOpenInvoices(workshopId, actorId, tx)
+  }
+  ReturnState <|-- ReturnRequestedState
+  ReturnState <|-- ReturnApprovedState
+  ReturnState <|-- ReturnRejectedState
+  ReturnState <|-- ReturnReceivedState
+  ReturnState ..> IllegalReturnTransitionError : throws
+  IllegalReturnTransitionError --|> DomainError
+  ProductReturn *--> "1" ReturnState : current state
+  ProductReturn ..> Money
+  ReturnService ..> ProductReturn
+  ReturnService --> ReturnRepository : <<inject RETURN_REPOSITORY>>
+  ReturnService --> InvoiceRepository : <<inject INVOICE_REPOSITORY>>
+  ReturnService --> CreditApprovalService : lockAccount()
+  ReturnService --> LedgerEntryFactory : returnCredit()
+  ReturnService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
+  ReturnService --> ReturnCreditService
+  ReturnService --> TransactionRunner
+  ReturnService ..> ReturnDecidedEvent : publishes
+  ReturnService ..> ReturnReceivedEvent : publishes
+  ReturnCreditService ..> ReturnCreditFns
+  ReturnCreditService --> PaymentAllocationStrategy : <<inject PAYMENT_ALLOCATION_STRATEGY>>
+  ReturnCreditService --> ReturnRepository
+  ReturnCreditService --> InvoiceRepository
+  ReturnCreditFns ..> PaymentAllocationStrategy
+}
+
 package "notifications (Observer)" {
   class DomainEventNotificationListener <<observer>> {
     + onOrderApproved(event) <<OnEvent order.approved>>
     + onOrderRejected(event) <<OnEvent order.rejected>>
     + onInvoiceIssued(event) <<OnEvent invoice.issued>>
     + onPaymentRecorded(event) <<OnEvent payment.recorded>>
+    + onReturnDecided(event) <<OnEvent return.decided>>
+    + onReturnReceived(event) <<OnEvent return.received>>
     - notify(notification)
   }
   DomainEventNotificationListener ..> OrderApprovedEvent : observes
   DomainEventNotificationListener ..> OrderRejectedEvent : observes
   DomainEventNotificationListener ..> InvoiceIssuedEvent : observes
   DomainEventNotificationListener ..> PaymentRecordedEvent : observes
+  DomainEventNotificationListener ..> ReturnDecidedEvent : observes
+  DomainEventNotificationListener ..> ReturnReceivedEvent : observes
   DomainEventNotificationListener --> NotificationRepository : <<inject NOTIFICATION_REPOSITORY>>
 }
 @enduml

@@ -86,7 +86,7 @@ function InvoiceLines({ invoice }: { invoice: Invoice }) {
         ))}
       </ul>
       <p className="mt-1 text-slate-500">
-        Paid {formatMoney(invoice.paidAmount)} · Returned {formatMoney(invoice.returnedAmount)}
+        Paid {formatMoney(invoice.paidAmount)} · Return credit {formatMoney(invoice.returnedAmount)}
       </p>
     </div>
   );

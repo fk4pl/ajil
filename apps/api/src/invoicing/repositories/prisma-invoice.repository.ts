@@ -15,7 +15,7 @@ import {
 const DETAILS = {
   lines: true,
   allocations: true,
-  returns: { include: { lines: true } },
+  returnCredits: true,
 } as const;
 
 /** DETAILS plus the names shown on screen. */

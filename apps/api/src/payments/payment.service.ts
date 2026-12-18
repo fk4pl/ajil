@@ -4,7 +4,6 @@ import { Role } from '@prisma/client';
 import type { AuthUser } from '../common/auth/auth-user';
 import { assertCanAccessWorkshop } from '../common/auth/workshop-access';
 import { CreditApprovalService } from '../credit/credit-approval.service';
-import { Invoice } from '../invoicing/domain/invoice';
 import {
   INVOICE_REPOSITORY,
   type InvoiceRepository,
@@ -32,6 +31,7 @@ import {
   type OpenInvoice,
   type PaymentAllocationStrategy,
 } from './domain/payment-allocation-strategy';
+import { afterPlan, toOpenInvoices } from './domain/open-invoices';
 import { unallocatedAmount } from './domain/payment-balance';
 import type { PaymentQueryDto, RecordPaymentDto } from './dto/payment.dto';
 import { toPaymentView, type PaymentView } from './payment-view';
@@ -196,23 +196,8 @@ export class PaymentService {
 
   /** The workshop's invoices with their current open amount (derived, see Invoice). */
   private async openInvoices(workshopId: string, tx: TransactionClient): Promise<OpenInvoice[]> {
-    const records = await this.invoices.findByWorkshop(workshopId, tx);
-    return records.map((record) => ({
-      invoiceId: record.id,
-      number: record.number,
-      issueDate: record.issueDate,
-      dueDate: record.dueDate,
-      openAmount: Invoice.from(record).openAmount,
-    }));
+    return toOpenInvoices(await this.invoices.findByWorkshop(workshopId, tx));
   }
-}
-
-/** The open invoices after a plan was applied, for the next payment's advance. */
-function afterPlan(open: OpenInvoice[], plan: AllocationPlan): OpenInvoice[] {
-  return open.map((invoice) => {
-    const paid = plan.allocations.find((a) => a.invoiceId === invoice.invoiceId);
-    return paid ? { ...invoice, openAmount: invoice.openAmount.subtract(paid.amount) } : invoice;
-  });
 }
 
 function toAuditData(plan: AllocationPlan) {
