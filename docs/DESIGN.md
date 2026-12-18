@@ -45,6 +45,7 @@ Cross-cutting parts (`apps/api/src`):
 | Transactions | `shared/persistence/transaction-runner.ts`, `prisma/prisma-transaction-runner.ts` | Services start a transaction without importing Prisma |
 | Domain events | `shared/events/domain-events.ts` | Event classes and names (Observer) |
 | Audit log | `shared/audit/*` | `AuditLogRepository.record(...)` |
+| Business calendar | `shared/domain/business-calendar.ts` | "Today" and day counts in Europe/Istanbul (reminders, dashboard) |
 | Security headers, CORS | `main.ts` | `helmet`, CORS restricted to `WEB_ORIGIN` with credentials |
 | Rate limiting | `auth/auth.controller.ts` | At most 5 login attempts per minute (`@nestjs/throttler`) |
 
@@ -60,8 +61,8 @@ Cross-cutting parts (`apps/api/src`):
 | `ledger` | `apps/api/src/ledger` | 2 | Ledger entries, `LedgerEntryFactory`, statement, balance |
 | `payments` | `apps/api/src/payments` | 3 | Payment recording, FIFO allocation, advances |
 | `returns` | `apps/api/src/returns` | 4 | Return requests, approval, receipt, return credit |
-| `notifications` | `apps/api/src/notifications` | 5 | Daily reminder job, notifications |
-| `reports` | `apps/api/src/reports` | 5 | Supplier dashboard |
+| `notifications` | `apps/api/src/notifications` | 2, 5 | Event notifications (Observer), daily reminder job, reading notifications |
+| `reports` | `apps/api/src/reports` | 5 | Supplier dashboard, credit account overview (read-only) |
 
 Each module has a `<name>.module.ts`, a controller, and a `repositories/` folder with its
 repository interfaces and injection tokens (created in Phase 0, extended by the owner).
@@ -97,7 +98,7 @@ Key rules enforced by the schema:
   `deliveredById`, `recordedById`, ...) and actions are written to `AuditLog`.
 - **Explainable decisions:** `Order.creditCheckSnapshot` (JSON) and `Order.policyVersion`.
 - **Notification de-duplication:** `Notification.dedupKey` is unique (e.g.
-  `INVOICE_OVERDUE:<invoiceId>:<date>`), so the daily job cannot create duplicates.
+  `INVOICE_OVERDUE:<invoiceId>:<Istanbul date>:<userId>`), so the daily job cannot create duplicates.
 
 ## 3. Design patterns
 
@@ -146,7 +147,8 @@ Key rules enforced by the schema:
   a new invoice, and allocating the credit of a received return. They change invoice balances, so they
   must commit or roll back with the invoice or the return; they run inside the delivery or receipt
   transaction instead (D-31, D-35). Observers are only used for reactions that may fail without making the
-  data wrong (notifications).
+  data wrong (notifications). The daily reminders are not observers either: nothing *happens* that
+  could publish an event; they depend on the date, so a scheduled job starts them (section 5.6).
 - **Rules we follow:**
   - Events are published **after** the transaction commits (D-20), so no listener ever reacts to a
     change that was rolled back. The audit log is *not* a listener: it is written inside the
@@ -287,11 +289,11 @@ Key rules enforced by the schema:
 | Principle | Where | How |
 |-----------|-------|-----|
 | Encapsulation | `apps/api/src/shared/domain/money.ts`, `apps/api/src/orders/domain/order.ts`, `apps/api/src/returns/domain/product-return.ts`, `apps/api/src/invoicing/domain/invoice.ts` | `Money`: private constructor and field, immutable, arithmetic inside the class. `Order`: private state, changed only through `approve`/`reject`/`cancel`/`markDelivered`. `ProductReturn`: private state, changed only through `approve`/`reject`/`receive`; the line amounts are computed from the invoice price inside `request()`. `Invoice`: open amount and status are calculated inside the class and cannot be set from outside |
-| Single Responsibility | `auth/auth.service.ts`, `auth/password/bcrypt-password-hasher.ts`, `catalog/catalog.service.ts`, `orders/order.service.ts`, `credit/credit-approval.service.ts`, `invoicing/invoicing.service.ts`, `ledger/ledger.service.ts`, `ledger/domain/ledger-entry-factory.ts`, `payments/payment.service.ts`, `payments/domain/fifo-allocation.strategy.ts`, `returns/return.service.ts`, `returns/return-credit.service.ts` | Login, hashing, catalogue, order use cases, the credit check, invoicing, the statement, building ledger entries, payment use cases, the allocation rule, return use cases and where return credit goes are separate classes; each credit rule checks one thing |
+| Single Responsibility | `auth/auth.service.ts`, `auth/password/bcrypt-password-hasher.ts`, `catalog/catalog.service.ts`, `orders/order.service.ts`, `credit/credit-approval.service.ts`, `invoicing/invoicing.service.ts`, `ledger/ledger.service.ts`, `ledger/domain/ledger-entry-factory.ts`, `payments/payment.service.ts`, `payments/domain/fifo-allocation.strategy.ts`, `returns/return.service.ts`, `returns/return-credit.service.ts`, `notifications/reminder.service.ts`, `notifications/reminder.job.ts`, `notifications/notification.service.ts`, `credit/credit-policy.service.ts`, `credit/credit-limit.service.ts`, `reports/reports.service.ts` | Login, hashing, catalogue, order use cases, the credit check, invoicing, the statement, building ledger entries, payment use cases, the allocation rule, return use cases and where return credit goes are separate classes; each credit rule checks one thing. Phase 5: the reminder use case, *when* it runs (the cron job), reading notifications, policy versions, limit changes and the read-only figures are separate classes too |
 | Open/Closed | `shared/events/domain-events.ts`, `notifications/listeners/domain-event-notification.listener.ts`, `credit/credit.module.ts`, `payments/payments.module.ts` | The notification listener was added without changing `OrderService`; a new credit rule is a new `CreditRule` class added to the `CREDIT_RULES` list; a new allocation rule is a new `PaymentAllocationStrategy` bound to `PAYMENT_ALLOCATION_STRATEGY` |
 | Liskov Substitution | `PrismaUserRepository` / fake in `auth.service.spec.ts`; fakes in `orders/order.service.spec.ts` | Any repository implementation can replace another; any `CreditRule` can stand in the rule list (`credit-approval.service.spec.ts` uses a custom rule) |
-| Interface Segregation | `*/repositories/*.repository.ts`, `auth/password/password-hasher.ts`, `credit/domain/credit-rule.ts`, `payments/domain/payment-allocation-strategy.ts`, `payments/repositories/workshop-lookup.repository.ts` | Small interfaces, one per aggregate or concern; `CreditRule` and `PaymentAllocationStrategy` have a single method; payments reads workshops through a two-method `WorkshopLookup` instead of a full workshop repository |
-| Dependency Inversion | `auth/auth.module.ts`, `orders/orders.module.ts`, `credit/credit.module.ts`, `invoicing/invoicing.module.ts`, `payments/payments.module.ts` | Services depend on tokens (`USER_REPOSITORY`, `ORDER_REPOSITORY`, `CREDIT_RULES`, `INVOICE_REPOSITORY`, `DELIVERY_REPOSITORY`, `LEDGER_ENTRY_REPOSITORY`, `PAYMENT_REPOSITORY`, `PAYMENT_ALLOCATION_STRATEGY`, `TRANSACTION_RUNNER`, ...); concrete classes are bound in the module. Invoicing defines the `DeliveredOrder` input it needs instead of importing the orders module |
+| Interface Segregation | `*/repositories/*.repository.ts`, `auth/password/password-hasher.ts`, `credit/domain/credit-rule.ts`, `payments/domain/payment-allocation-strategy.ts`, `payments/repositories/workshop-lookup.repository.ts` | Small interfaces, one per aggregate or concern; `CreditRule` and `PaymentAllocationStrategy` have a single method; payments reads workshops through a two-method `WorkshopLookup` instead of a full workshop repository; limit changes have their own `CreditLimitRepository` (`credit/repositories/credit-limit.repository.ts`), so the credit check's `CreditAccountRepository` does not grow |
+| Dependency Inversion | `auth/auth.module.ts`, `orders/orders.module.ts`, `credit/credit.module.ts`, `invoicing/invoicing.module.ts`, `payments/payments.module.ts`, `notifications/notifications.module.ts`, `reports/reports.module.ts` | Services depend on tokens (`USER_REPOSITORY`, `ORDER_REPOSITORY`, `CREDIT_RULES`, `INVOICE_REPOSITORY`, `DELIVERY_REPOSITORY`, `LEDGER_ENTRY_REPOSITORY`, `PAYMENT_REPOSITORY`, `PAYMENT_ALLOCATION_STRATEGY`, `TRANSACTION_RUNNER`, ...); concrete classes are bound in the module. Invoicing defines the `DeliveredOrder` input it needs instead of importing the orders module |
 | Inheritance and polymorphism | `shared/events/domain-events.ts`, `shared/domain/domain-error.ts`, `orders/domain/order-state.ts`, `returns/domain/return-state.ts` | Events extend the abstract `DomainEvent`; business errors extend `DomainError`; the five order states extend the abstract `OrderState`; the four return states extend the abstract `ReturnState` |
 
 ## 5. Module sections
@@ -545,3 +547,68 @@ quantity per line up to its returnable quantity and a reason, see the credit the
 of own requests with status and where the credit went) and `ReturnsManagementPage.tsx` (supplier: filter
 by status, approve, reject with a reason, record "parts received"; shows the credit applied per invoice
 and any unused credit). The invoice detail labels the second deduction "Return credit".
+
+### 5.6 Reminders, notifications and dashboard (Phase 5)
+
+**Use cases:** create due-soon and overdue reminders every morning (scheduler) or on demand (admin's
+demo button); read own notifications and mark them as read (every user); see the dashboard and every
+workshop's credit usage (supplier); add a credit policy version and change a credit limit (admin); read
+the policy versions and the limit history (supplier).
+
+| Endpoint | Access | Description |
+|----------|--------|-------------|
+| `GET /api/notifications` | Logged in | The user's own notifications, newest first |
+| `PATCH /api/notifications/:id/read` | Logged in | 204; 404 for an unknown id or another user's notification; 400 for a non-UUID |
+| `POST /api/notifications/reminders/run` | Admin | Runs the reminder job now; returns `{ date, policyVersion, dueSoonReminderDays, dueSoonInvoices, overdueInvoices, notificationsCreated }` |
+| `GET /api/reports/dashboard` | Supplier | Total receivables, advances, overdue amount and count, pending approvals, workshops near their limit |
+| `GET /api/reports/credit-accounts` | Supplier | Per workshop: limit, ledger balance, approved not delivered, exposure, available, usage %, near-limit flag |
+| `GET /api/credit/policies` | Supplier | Every version, newest first, the one in force marked `active` |
+| `POST /api/credit/policies` | Admin | New version; 422 `POLICY_RETROACTIVE` (start in the past) or `POLICY_ORDER` (before the latest version); 400 for invalid values |
+| `PATCH /api/credit/accounts/:workshopId/limit` | Admin | `{ newLimit (kuruş), reason }`; 422 `LIMIT_UNCHANGED`, 404 without a credit account |
+| `GET /api/credit/accounts/:workshopId/limit-history` | Supplier | Limit changes, newest first, with who changed it |
+
+**Reminder job** (`notifications/reminder.service.ts`, sequence diagram `docs/uml/sequence-reminder-job.puml`):
+
+1. `ReminderJob.runDaily()` is `@Cron('0 8 * * *', { timeZone: 'Europe/Istanbul' })`, so it runs at 08:00
+   Istanbul time whatever the server's time zone is (D-40). The admin's button calls the same
+   `ReminderService.run(actorId)` (D-42).
+2. Read the policy in force (`dueSoonReminderDays`) and every invoice with its payment and return credit
+   allocations.
+3. For each invoice, `reminderFor(invoice, now, days)` (`notifications/domain/invoice-reminder.ts`) asks the
+   **`Invoice` domain class** for the status and the open amount (D-39). `PAID` → no reminder (this covers an
+   invoice paid by an advance or closed by return credit); `OVERDUE` → `INVOICE_OVERDUE`; due within N
+   Istanbul calendar days → `INVOICE_DUE_SOON` ("due today", "tomorrow" or "in N days").
+4. `NotificationRepository.createForWorkshopUsers()` inserts one notification per workshop user, with the
+   dedup key `TYPE:<invoiceId>:<Istanbul date>:<userId>`; the unique index skips a repeat (D-41).
+5. Write the audit record (`REMINDER_JOB_RUN` with actor null, or `REMINDER_JOB_RUN_MANUALLY` with the
+   admin) and return the counts. A failing scheduled run is logged; it never stops the server.
+
+**Dashboard** (`reports/reports.service.ts`): nothing is calculated in SQL. Balances are the ledger sum
+(rule 3); total receivables add the positive balances and advances are shown apart, so one workshop's
+advance does not hide what others owe. The overdue amount sums `openAmount` of invoices whose
+`Invoice.status(now)` is `OVERDUE`, so it always equals the invoice screen (integration test). Exposure
+and available credit use the credit check's formula (`availableCredit()`); "near the limit" is exposure
+≥ 80% of the limit (`reports/domain/credit-usage.ts`, D-43). The overview is in the reports module because
+credit cannot import orders (D-44).
+
+**Policy versions and limit history** (`credit/credit-policy.service.ts`, `credit/credit-limit.service.ts`):
+a policy change is a new version that starts now or later (`credit/domain/policy-version.ts`); a limit
+change locks the credit account row like an approval, updates the limit and appends a
+`CreditLimitChange` row in one transaction. Neither touches existing invoices or their due dates (rule 6,
+D-45; integration test: an invoice's due date is unchanged and the next approval uses the new limit).
+
+**Module dependencies:** `NotificationsModule` imports `InvoicingModule` (invoice repository) and
+`CreditModule` (policy repository). `ReportsModule` imports `CreditModule`, `LedgerModule`, `OrdersModule`
+and `InvoicingModule`; no module imports reports or notifications, so there is no cycle. `CreditModule`
+now also exports `CREDIT_ACCOUNT_REPOSITORY` and `CREDIT_POLICY_REPOSITORY`.
+
+**Domain code (no Prisma, unit-tested):** `businessDate()` / `daysBetween()`, `reminderFor()`,
+`nextPolicyVersion()`, `creditUsage()`, `overdueSummary()` and `balanceTotals()`; amounts are `Money`.
+
+**Screens:** `pages/notifications/NotificationsPage.tsx` (workshop: unread count, type badge, mark as
+read); `pages/reports/DashboardPage.tsx` (four figures, workshops near their limit, and for the admin the
+**"Run reminder job now"** button that shows how many reminders were created, "already sent today" on a
+repeat); `pages/credit/WorkshopsPage.tsx` (credit usage per workshop, near-limit rows highlighted; admin
+changes a limit with a reason; limit history); `pages/credit/CreditPolicyPage.tsx` (versions with the one
+in force marked; admin form for a new version, prefilled with the current values). The Phase 0
+`PlaceholderPage` component is removed because no screen uses it any more.
