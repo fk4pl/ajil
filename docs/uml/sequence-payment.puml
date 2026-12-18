@@ -35,9 +35,9 @@ note right of CA
   here, then sees the allocations of the first.
 end note
 TX -> IR : findByWorkshop(workshopId, tx)
-IR --> TX : invoices with allocations and returns
+IR --> TX : invoices with payment and return credit allocations
 TX -> INV : Invoice.from(row).openAmount
-note right of INV : open = amount − allocations − received returns
+note right of INV : open = amount − payment allocations\n− return credit allocations
 TX -> FIFO : allocate(amount, openInvoices)
 activate FIFO
 FIFO -> FIFO : sort by dueDate, issueDate, number

@@ -4,6 +4,8 @@ import {
   OrderApprovedEvent,
   OrderRejectedEvent,
   PaymentRecordedEvent,
+  ReturnDecidedEvent,
+  ReturnReceivedEvent,
 } from '../../shared/events/domain-events';
 import type {
   NotificationRepository,
@@ -80,6 +82,37 @@ describe('DomainEventNotificationListener (Observer)', () => {
     expect(sent[0].message).toBe(
       'Your payment of 4000.00 TRY was recorded. 600.00 TRY was kept as credit on your account.',
     );
+  });
+
+  it('notifies the workshop when its return is approved or rejected', async () => {
+    await listener.onReturnDecided(
+      new ReturnDecidedEvent('s1', 'w1', 'abcdef12-3456', 'INV-00007', true, null),
+    );
+    await listener.onReturnDecided(
+      new ReturnDecidedEvent('s1', 'w1', 'abcdef12-3456', 'INV-00007', false, 'Parts were used'),
+    );
+    expect(sent.map((n) => n.type)).toEqual([
+      NotificationType.RETURN_UPDATED,
+      NotificationType.RETURN_UPDATED,
+    ]);
+    expect(sent[0].message).toBe(
+      'Your return abcdef12 for invoice INV-00007 was approved. Please send the parts back.',
+    );
+    expect(sent[1].message).toContain('rejected: Parts were used');
+  });
+
+  it('notifies the workshop of a received return with the credit and any unused part', async () => {
+    await listener.onReturnReceived(
+      new ReturnReceivedEvent('s1', 'w1', 'abcdef12-3456', 'inv-1', 'INV-00007', 145_000, 45_000),
+    );
+    expect(sent[0]).toEqual({
+      workshopId: 'w1',
+      type: NotificationType.RETURN_UPDATED,
+      message:
+        'Your return abcdef12 for invoice INV-00007 was received and 1450.00 TRY was credited.' +
+        ' 450.00 TRY was kept as credit on your account.',
+      relatedInvoiceId: 'inv-1',
+    });
   });
 
   it('does not throw when saving the notification fails (the action is already committed)', async () => {

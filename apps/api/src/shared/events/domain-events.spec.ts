@@ -28,6 +28,6 @@ describe('Domain events', () => {
       'INV-1',
     );
     expect(new PaymentRecordedEvent('u', 'w', 'p', 100, 20).unallocatedAmount).toBe(20);
-    expect(new ReturnReceivedEvent('u', 'w', 'r', 'i', 300).creditAmount).toBe(300);
+    expect(new ReturnReceivedEvent('u', 'w', 'r', 'i', 'INV-1', 300, 0).creditAmount).toBe(300);
   });
 });

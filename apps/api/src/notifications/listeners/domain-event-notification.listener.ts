@@ -13,6 +13,8 @@ import {
   OrderApprovedEvent,
   OrderRejectedEvent,
   PaymentRecordedEvent,
+  ReturnDecidedEvent,
+  ReturnReceivedEvent,
 } from '../../shared/events/domain-events';
 import {
   NOTIFICATION_REPOSITORY,
@@ -67,6 +69,34 @@ export class DomainEventNotificationListener {
       workshopId: event.workshopId,
       type: NotificationType.PAYMENT_RECORDED,
       message: `Your payment of ${lira(event.amount)} was recorded.${advance}`,
+    });
+  }
+
+  @OnEvent(DomainEvents.RETURN_DECIDED)
+  onReturnDecided(event: ReturnDecidedEvent): Promise<void> {
+    const outcome = event.approved
+      ? 'was approved. Please send the parts back.'
+      : `was rejected: ${event.rejectionReason ?? 'no reason given'}`;
+    return this.notify({
+      workshopId: event.workshopId,
+      type: NotificationType.RETURN_UPDATED,
+      message: `Your return ${shortId(event.returnId)} for invoice ${event.invoiceNumber} ${outcome}`,
+    });
+  }
+
+  @OnEvent(DomainEvents.RETURN_RECEIVED)
+  onReturnReceived(event: ReturnReceivedEvent): Promise<void> {
+    const credit =
+      event.unusedCredit > 0
+        ? ` ${lira(event.unusedCredit)} was kept as credit on your account.`
+        : '';
+    return this.notify({
+      workshopId: event.workshopId,
+      type: NotificationType.RETURN_UPDATED,
+      message:
+        `Your return ${shortId(event.returnId)} for invoice ${event.invoiceNumber} was received ` +
+        `and ${lira(event.creditAmount)} was credited.${credit}`,
+      relatedInvoiceId: event.invoiceId,
     });
   }
 
