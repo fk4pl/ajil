@@ -1,7 +1,6 @@
 @startuml class
 title Ajil – Class diagram (domain and pattern classes)
-' Phase 0, 1 and 2 classes. Module owners add their classes (allocation
-' strategy, ...) in their phase.
+' Domain and pattern classes of Phases 0-5.
 skinparam classAttributeIconSize 0
 hide empty members
 
@@ -30,6 +29,11 @@ package "shared/domain" {
   }
   DomainError --|> Error
   Money ..> DomainError : throws
+  class BusinessCalendar <<functions>> {
+    + BUSINESS_TIME_ZONE = "Europe/Istanbul"
+    + businessDate(at): string
+    + daysBetween(from, to): number
+  }
 }
 
 package "shared/events (Observer)" {
@@ -96,10 +100,19 @@ package "Repository interfaces" {
     + sumApprovedNotDelivered(workshopId, tx?)
   }
   interface CreditAccountRepository {
+    + findByWorkshopId(workshopId, tx?)
     + lockByWorkshopId(workshopId, tx)
+    + findAll()
   }
   interface CreditPolicyRepository {
     + findActive(at, tx?)
+    + findAll()
+    + findLatest(tx?)
+    + create(policy, tx?)
+  }
+  interface CreditLimitRepository {
+    + changeLimit(change, tx)
+    + findHistory(workshopId)
   }
   interface InvoiceRepository {
     + findByWorkshop(workshopId, tx?)
@@ -137,6 +150,8 @@ package "Repository interfaces" {
   }
   interface NotificationRepository {
     + createForWorkshopUsers(notification, tx?)
+    + findByUser(userId)
+    + markRead(id, userId): boolean
   }
   interface AuditLogRepository {
     + record(entry, tx?)
@@ -279,6 +294,21 @@ package "credit (Strategy)" {
   CreditApprovalService --> LedgerEntryRepository
   CreditApprovalService --> InvoiceRepository
   CreditApprovalService ..> Invoice : overdue days
+  class PolicyVersionFns <<functions>> {
+    + nextPolicyVersion(latest, requestedFrom, now)
+  }
+  class CreditPolicyService {
+    + list(now)
+    + createVersion(user, dto, now)
+  }
+  class CreditLimitService {
+    + changeLimit(user, workshopId, dto)
+    + history(workshopId)
+  }
+  CreditPolicyService ..> PolicyVersionFns
+  CreditPolicyService --> CreditPolicyRepository
+  CreditLimitService --> CreditAccountRepository : lock
+  CreditLimitService --> CreditLimitRepository
 }
 
 package "orders (State)" {
@@ -462,5 +492,57 @@ package "notifications (Observer)" {
   DomainEventNotificationListener ..> ReturnDecidedEvent : observes
   DomainEventNotificationListener ..> ReturnReceivedEvent : observes
   DomainEventNotificationListener --> NotificationRepository : <<inject NOTIFICATION_REPOSITORY>>
+  class InvoiceReminderFns <<functions>> {
+    + reminderFor(invoice, now, dueSoonDays): InvoiceReminder | null
+    .. days counted in Europe/Istanbul ..
+  }
+  class InvoiceReminder <<interface>> {
+    + type: INVOICE_DUE_SOON | INVOICE_OVERDUE
+    + invoiceId: string
+    + openAmount: Money
+    + date: string
+    + dedupKey: string
+  }
+  class ReminderService {
+    + run(actorId, now): ReminderRunResult
+  }
+  class ReminderJob {
+    + runDaily() <<Cron 0 8 * * *, Europe/Istanbul>>
+  }
+  class NotificationService {
+    + list(user)
+    + markRead(user, id)
+  }
+  ReminderJob --> ReminderService
+  ReminderService ..> InvoiceReminderFns
+  InvoiceReminderFns ..> Invoice : status, openAmount
+  ReminderService ..> BusinessCalendar : Istanbul "today"
+  InvoiceReminderFns ..> InvoiceReminder : creates
+  ReminderService --> InvoiceRepository
+  ReminderService --> CreditPolicyRepository : dueSoonReminderDays
+  ReminderService --> NotificationRepository
+  NotificationService --> NotificationRepository
+}
+
+package "reports" {
+  class CreditUsageFns <<functions>> {
+    + NEAR_LIMIT_USAGE_PERCENT = 80
+    + creditUsage(limit, ledgerBalance, approvedNotDelivered)
+  }
+  class ReceivablesFns <<functions>> {
+    + overdueSummary(invoices, now)
+    + balanceTotals(balances)
+  }
+  class ReportsService {
+    + creditAccounts()
+    + dashboard(now)
+  }
+  ReportsService ..> CreditUsageFns
+  ReportsService ..> ReceivablesFns
+  ReceivablesFns ..> Invoice : status, openAmount
+  ReportsService --> CreditAccountRepository
+  ReportsService --> LedgerEntryRepository
+  ReportsService --> OrderRepository
+  ReportsService --> InvoiceRepository
 }
 @enduml
