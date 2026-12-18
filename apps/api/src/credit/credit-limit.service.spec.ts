@@ -60,8 +60,12 @@ describe('CreditLimitService', () => {
       findHistory: async () =>
         changes.map(
           (c, i) =>
-            ({ id: `chg-${i + 1}`, changedAt: new Date(), ...c, changedBy: { name: 'Admin' } }) as
-              CreditLimitChangeWithUser,
+            ({
+              id: `chg-${i + 1}`,
+              changedAt: new Date(),
+              ...c,
+              changedBy: { name: 'Admin' },
+            }) as CreditLimitChangeWithUser,
         ),
     };
     const transactions: TransactionRunner = { run: (work) => work(tx) };

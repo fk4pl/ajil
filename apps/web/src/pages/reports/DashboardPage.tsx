@@ -24,7 +24,9 @@ export function DashboardPage() {
             <StatTile
               label="Total receivables"
               value={formatMoney(d.totalReceivables)}
-              note={d.totalAdvances > 0 ? `${formatMoney(d.totalAdvances)} held as advances` : undefined}
+              note={
+                d.totalAdvances > 0 ? `${formatMoney(d.totalAdvances)} held as advances` : undefined
+              }
             />
             <StatTile
               label="Overdue amount"

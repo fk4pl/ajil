@@ -32,7 +32,9 @@ export function NotificationsPage() {
       {notifications.isError && <p className="text-red-600">{notifications.error.message}</p>}
       {notifications.data?.length === 0 && <p className="text-slate-500">No notifications.</p>}
       <ul className="space-y-2">
-        {notifications.data?.map((n) => <NotificationItem key={n.id} notification={n} />)}
+        {notifications.data?.map((n) => (
+          <NotificationItem key={n.id} notification={n} />
+        ))}
       </ul>
     </section>
   );

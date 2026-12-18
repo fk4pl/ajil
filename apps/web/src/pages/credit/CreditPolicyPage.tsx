@@ -93,8 +93,8 @@ function NewVersionForm({ initial }: { initial: Values }) {
     <div className="rounded border border-slate-200 bg-white p-4">
       <h2 className="mb-1 text-lg font-semibold">New policy version</h2>
       <p className="mb-3 text-sm text-slate-500">
-        Applies to credit checks and reminders from its start date. Due dates of existing
-        invoices do not change.
+        Applies to credit checks and reminders from its start date. Due dates of existing invoices
+        do not change.
       </p>
       <form
         className="flex flex-wrap items-end gap-2 text-sm"
