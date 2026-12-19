@@ -69,8 +69,8 @@ describe('CreditLimitRule', () => {
   it('fails when the order total exceeds the available credit by one kuruş', () => {
     const result = rule.evaluate(context({ orderTotal: Money.fromKurus(60_001) }));
     expect(result.passed).toBe(false);
-    expect(result.message).toContain('600.01');
-    expect(result.message).toContain('600.00');
+    expect(result.message).toContain('₺600,01');
+    expect(result.message).toContain('₺600,00');
   });
 
   it('fails when the exposure is already above the limit', () => {
