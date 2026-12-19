@@ -1,6 +1,6 @@
 # Test Report
 
-> Generated automatically by `npm run test:report` on 2026-12-18T18:08:50.925Z.
+> Generated automatically by `npm run test:report` on 2026-12-19T12:01:59.060Z.
 > Do not edit by hand: every row below comes from the JSON output of a real Jest run.
 
 ## Test strategy
@@ -17,15 +17,15 @@
 
 | Suite | Command | Total | Passed | Failed | Skipped |
 |-------|---------|-------|--------|--------|---------|
-| Unit tests | `jest --coverage` | 291 | 291 | 0 | 0 |
+| Unit tests | `jest --coverage` | 293 | 293 | 0 | 0 |
 | Integration tests | `jest --config ./test/jest-e2e.config.js --runInBand --coverage` | 154 | 154 | 0 | 0 |
 
 ## Coverage summary
 
 | Suite | Statements | Branches | Functions | Lines |
 |-------|------------|----------|-----------|-------|
-| Unit tests | 70.2% | 42.9% | 67.3% | 71.8% |
-| Integration tests | 93.4% | 73.5% | 91.7% | 94.1% |
+| Unit tests | 70.2% | 43.0% | 67.3% | 71.9% |
+| Integration tests | 93.4% | 73.4% | 91.7% | 94.1% |
 
 ## Test cases: unit tests
 
@@ -315,13 +315,15 @@
 | UT-282 | `src/shared/domain/money.spec.ts` | Money › comparison › compares amounts | Unit | Test passes | Passed |
 | UT-283 | `src/shared/domain/money.spec.ts` | Money › comparison › reports the sign | Unit | Test passes | Passed |
 | UT-284 | `src/shared/domain/money.spec.ts` | Money › formatting › formats as lira with two decimals | Unit | Test passes | Passed |
-| UT-285 | `src/shared/domain/money.spec.ts` | Money › formatting › serialises to JSON as integer kuruş | Unit | Test passes | Passed |
-| UT-286 | `src/shared/events/domain-events.spec.ts` | Domain events › uses a unique name for every event | Unit | Test passes | Passed |
-| UT-287 | `src/shared/events/domain-events.spec.ts` | Domain events › carries the actor, workshop and time of the event | Unit | Test passes | Passed |
-| UT-288 | `src/shared/events/domain-events.spec.ts` | Domain events › creates every event type with its specific data | Unit | Test passes | Passed |
-| UT-289 | `test/test-env.spec.ts` | Integration test database guard › accepts a DATABASE_URL that points to ajil_test | Unit | Test passes | Passed |
-| UT-290 | `test/test-env.spec.ts` | Integration test database guard › refuses the development database so it is never reset by tests | Unit | Test passes | Passed |
-| UT-291 | `test/test-env.spec.ts` | Integration test database guard › refuses an empty DATABASE_URL | Unit | Test passes | Passed |
+| UT-285 | `src/shared/domain/money.spec.ts` | Money › formatting › formats for display in Turkish style with thousands dots and a decimal comma | Unit | Test passes | Passed |
+| UT-286 | `src/shared/domain/money.spec.ts` | Money › formatting › formats the same text as Intl tr-TR currency, which the web UI uses | Unit | Test passes | Passed |
+| UT-287 | `src/shared/domain/money.spec.ts` | Money › formatting › serialises to JSON as integer kuruş | Unit | Test passes | Passed |
+| UT-288 | `src/shared/events/domain-events.spec.ts` | Domain events › uses a unique name for every event | Unit | Test passes | Passed |
+| UT-289 | `src/shared/events/domain-events.spec.ts` | Domain events › carries the actor, workshop and time of the event | Unit | Test passes | Passed |
+| UT-290 | `src/shared/events/domain-events.spec.ts` | Domain events › creates every event type with its specific data | Unit | Test passes | Passed |
+| UT-291 | `test/test-env.spec.ts` | Integration test database guard › accepts a DATABASE_URL that points to ajil_test | Unit | Test passes | Passed |
+| UT-292 | `test/test-env.spec.ts` | Integration test database guard › refuses the development database so it is never reset by tests | Unit | Test passes | Passed |
+| UT-293 | `test/test-env.spec.ts` | Integration test database guard › refuses an empty DATABASE_URL | Unit | Test passes | Passed |
 
 ## Test cases: integration tests
 
