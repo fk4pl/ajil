@@ -99,7 +99,7 @@ npm run dev
 
 | Role | Email | Password | Scenario |
 |------|-------|----------|----------|
-| Supplier admin | `admin@ajil.local` | `Admin123!` | Everything, including credit limits and policy |
+| Supplier admin | `admin@ajil.local` | `Admin123!` | Everything, plus credit terms, workshop status, policy versions and users |
 | Supplier staff | `staff@ajil.local` | `Staff123!` | Approvals, deliveries, payments, returns |
 | Workshop | `yildiz@ajil.local` | `Workshop123!` | **Close to its limit**: an invoice due in 2 days and a pending order larger than the available credit |
 | Workshop | `demir@ajil.local` | `Workshop123!` | **Overdue**: an invoice 30 days past due (partially paid) and a rejected order |
@@ -121,7 +121,7 @@ can be typed the same way ("10.000,50" or "10000,50").
 
 **Catalogue.** Lists the active spare parts with SKU, brand, the vehicles a part fits and the price.
 Type in the search box to search by name, SKU, brand or vehicle, or pick a brand from the filter.
-Enter a quantity and press **Add** to put the part in the cart. Discontinued parts are not shown.
+Enter a quantity and press **Add to cart**. Discontinued parts are not shown.
 
 [SCREENSHOT: Catalogue with a search and the brand filter]
 
@@ -152,8 +152,8 @@ the workshop owes; a negative balance is credit in the workshop's favour (an adv
 [SCREENSHOT: Account statement with the running balance]
 
 **Returns.** Under **Request a return**, choose an invoice; the table shows, for each part, how
-many were invoiced and how many are already returned. Enter the quantities and a reason and send
-the request. A request above the returnable quantity is refused. **My return requests** shows each
+many were invoiced and how many are already returned. Enter the quantities and a reason and press
+**Send request**. A request above the returnable quantity is refused. **My return requests** shows each
 request's status and, once received, which invoices the credit was applied to.
 
 [SCREENSHOT: Return request form with the returnable quantities]
@@ -173,45 +173,56 @@ same day creates no duplicates).
 
 [SCREENSHOT: Dashboard]
 
-**Orders.** All orders, filtered by status (pending by default). **Show credit check** displays
-the rule-by-rule result for a pending order (account status, overdue invoices, credit limit with
-limit, exposure and available credit) without deciding. **Approve** runs the credit check and
-approves the order, or rejects it automatically with the reason of the first failed rule.
-**Reject** rejects it manually with a reason. Decided orders keep the snapshot of the values
-used at the moment of the decision and the policy version.
+**Pending orders** (page title "Orders"). All orders, filtered by status (**Pending** by default;
+**Approved**, **Rejected**, **All**). **Show credit check** displays the rule-by-rule result for a
+pending order (account status, overdue invoices, credit limit with limit, exposure and available
+credit) without deciding. **Approve** runs the credit check and approves the order, or rejects it
+automatically with the reason of the first failed rule. **Reject…** asks for a reason and rejects
+it manually. After a decision the order stays on screen under **Just decided** with the outcome
+("Approved", "Rejected automatically by the credit check: …" or "Rejected by you: …") and the
+stored credit check, including the policy version used; **Clear** removes these cards.
 
 [SCREENSHOT: Pending orders with the credit check expanded]
 
 **Workshops & credit.** Every workshop with status, limit, balance, approved-not-delivered amount,
-exposure, available credit and usage. Expand **Limit history** (admins: **Change limit / history**) to see each limit change with the
-old and new value, the reason and who made it. Admins can enter a new limit and a reason; the
-change applies to later credit checks only.
+exposure, available credit and usage. For each workshop:
+
+- **Terms history** (admins: **Change terms / history**) shows every change of the credit limit and
+  payment term with the old and new values, the reason and who made it. Admins can enter a new
+  limit and payment term with a reason and press **Save terms**. A new limit only affects later
+  credit checks and a new term only invoices issued from now on; existing due dates never move.
+- Admins also see a status form: choose **Active**, **On hold** or **Blocked**, give a reason and
+  press **Change status**. Only an active workshop's orders can be approved
+  (`AccountStatusRule`); the reason is kept in the audit log.
+- **Statement** opens the workshop's account statement (the same table the workshop sees).
 
 [SCREENSHOT: Workshops and credit accounts with the limit history]
 
-**Deliveries.** Approved orders waiting for delivery. Record a delivery (optionally with a date
-and a note); the invoice is created automatically with due date = delivery date + payment term,
+**Deliveries.** Approved orders waiting for delivery. Press **Record delivery** (optionally with a
+date and a note); the invoice is created automatically with due date = delivery date + payment term,
 and the amount is added to the workshop's ledger. Below, the **Invoices** list shows all invoices
 of all workshops.
 
 [SCREENSHOT: Deliveries with an approved order and the invoice list]
 
-**Payments.** Under **Record a payment**, choose the workshop and enter the amount, method,
-optional reference and date. The payment is applied to the open invoices oldest-due first (FIFO);
+**Payments.** Under **Record a payment**, choose the workshop, enter the amount, method,
+optional reference and date, and press **Record payment**. The payment is applied to the open invoices oldest-due first (FIFO);
 any rest is kept as an advance and used for the next invoice. **Recent payments** shows which
 invoices each payment paid and how much credit is left.
 
 [SCREENSHOT: Payment form and recent payments with their allocations]
 
-**Returns.** Return requests of all workshops. A requested return can be approved or rejected
-(with a reason); an approved return is marked **Received** when the parts arrive, which credits
+**Returns** (page title "Return management"). Return requests of all workshops, filtered by
+status. A requested return can be approved (**Approve**) or rejected with a reason (**Reject**);
+when the parts arrive, press **Parts received** on an approved return, which credits
 the workshop and lowers the open amount of the invoice (or of other open invoices if it is
 already paid).
 
 [SCREENSHOT: Return management]
 
-**Credit policy.** All policy versions (payment term, maximum overdue days before an account is
-held, due-soon reminder days, effective date, creator), with the version in force marked. Admins
+**Credit policy.** All policy versions (default payment term for new accounts, maximum overdue
+days before an account is held, due-soon reminder days, effective date, creator), with the version
+in force marked. Admins
 can add a new version; it takes effect now or at a later date, never in the past, and existing
 invoices keep their due dates.
 
@@ -222,6 +233,16 @@ activate or deactivate products. A price change only affects new orders: order l
 price at order time.
 
 [SCREENSHOT: Product management]
+
+### Admin only
+
+**Users.** Lists every user with role and workshop. **New workshop** opens a workshop in one step:
+workshop name, tax number (10 or 11 digits), phone, address and credit limit, plus the name, email
+and password of its first login user. The account's payment term is the credit policy's default
+term for new accounts. **New staff user** adds a supplier staff login. An email or tax number that
+is already used is refused.
+
+[SCREENSHOT: Users with the new workshop form]
 
 ## Project structure
 
