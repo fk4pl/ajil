@@ -96,7 +96,7 @@ export class Order {
         lineTotal: unitPrice.multiply(quantity),
       };
     });
-    return new Order(
+    const order = new Order(
       randomUUID(),
       input.workshopId,
       input.createdById,
@@ -104,6 +104,13 @@ export class Order {
       lines,
       new PendingApprovalState(),
     );
+    if (!order.totalAmount.isStorable()) {
+      throw new DomainError(
+        'ORDER_TOO_LARGE',
+        'The order total is too large; split it into smaller orders.',
+      );
+    }
+    return order;
   }
 
   /** Rebuilds an order loaded from the database. */
