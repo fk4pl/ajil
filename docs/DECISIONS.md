@@ -256,7 +256,7 @@ All other libraries are the ones listed in the technology section of the project
 
 ### D-47: Web unit tests use Node's built-in test runner
 - **What:** `apps/web/src/**/*.test.ts` files run with `node --test` (`npm run test:web`, also part of `npm test`). Node strips the TypeScript types itself; the test files are excluded from the web `tsconfig.json`.
-- **Why:** The web app had no tests and the only one needed now is for a pure function. Node 22+ ships a test runner, so no new library is needed. These results are not yet in `docs/TEST_REPORT.md`, which is generated from the API Jest output.
+- **Why:** The web app had no tests and the only one needed now is for a pure function. Node 22+ ships a test runner, so no new library is needed. Since Phase 6, `npm run test:report` runs them too: a small reporter (`apps/web/scripts/json-reporter.mjs`) writes their results in the `jest --json` shape, and their coverage comes from the runner's lcov output.
 - **Alternative:** Vitest (the usual choice with Vite, worth adding if component tests are written later) or running web files through the API Jest setup (mixes the two apps' configurations).
 
 ### D-48: Notification amounts use `Money.format()`

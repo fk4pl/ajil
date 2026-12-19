@@ -16,6 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const API_DIR = path.join(__dirname, '..');
+const WEB_DIR = path.join(API_DIR, '..', 'web');
 const REPORT_FILE = path.join(API_DIR, '..', '..', 'docs', 'TEST_REPORT.md');
 const RESULTS_DIR = path.join(API_DIR, 'coverage');
 const JEST_BIN = path.join(path.dirname(require.resolve('jest/package.json')), 'bin', 'jest.js');
@@ -44,13 +45,14 @@ interface JestJson {
 
 interface CoverageTotals {
   lines: { pct: number };
-  statements: { pct: number };
+  statements?: { pct: number }; // Node's test runner does not report statements
   functions: { pct: number };
   branches: { pct: number };
 }
 
 interface SuiteRun {
   label: string;
+  baseDir: string; // test file paths in the report are relative to this folder
   idPrefix: string;
   type: string;
   command: string;
@@ -86,7 +88,68 @@ function runJest(
   const coverage = fs.existsSync(summaryFile)
     ? (JSON.parse(fs.readFileSync(summaryFile, 'utf8')).total as CoverageTotals)
     : null;
-  return { label, idPrefix, type, command, results, coverage };
+  return { label, baseDir: API_DIR, idPrefix, type, command, results, coverage };
+}
+
+/**
+ * Runs the web unit tests with Node's built-in test runner. Its JSON reporter
+ * (apps/web/scripts/json-reporter.mjs) writes the same shape as `jest --json`,
+ * and coverage comes from the runner's lcov output.
+ */
+function runWebTests(): SuiteRun {
+  const outputFile = path.join(RESULTS_DIR, 'web-results.json');
+  const lcovFile = path.join(RESULTS_DIR, 'web', 'lcov.info');
+  fs.mkdirSync(path.dirname(lcovFile), { recursive: true });
+  fs.rmSync(outputFile, { force: true });
+  fs.rmSync(lcovFile, { force: true });
+
+  const testFiles = 'src/**/*.test.ts';
+  const command = `node --test --experimental-test-coverage '${testFiles}'`;
+  console.log(`\n> ${command} (in apps/web)\n`);
+  spawnSync(
+    process.execPath,
+    [
+      '--test',
+      '--experimental-test-coverage',
+      '--test-coverage-exclude=src/**/*.test.ts',
+      '--test-reporter=spec',
+      '--test-reporter-destination=stdout',
+      '--test-reporter=./scripts/json-reporter.mjs',
+      `--test-reporter-destination=${outputFile}`,
+      '--test-reporter=lcov',
+      `--test-reporter-destination=${lcovFile}`,
+      testFiles,
+    ],
+    { cwd: WEB_DIR, stdio: 'inherit', env: process.env },
+  );
+
+  const results = fs.existsSync(outputFile)
+    ? (JSON.parse(fs.readFileSync(outputFile, 'utf8')) as JestJson)
+    : null;
+  const coverage = fs.existsSync(lcovFile) ? lcovTotals(fs.readFileSync(lcovFile, 'utf8')) : null;
+  return {
+    label: 'Web unit tests',
+    baseDir: WEB_DIR,
+    idPrefix: 'WT',
+    type: 'Unit (web)',
+    command,
+    results,
+    coverage,
+  };
+}
+
+/** Adds up the found/hit counters (LF/LH, FNF/FNH, BRF/BRH) of an lcov file. */
+function lcovTotals(lcov: string): CoverageTotals {
+  const sum = (key: string) =>
+    [...lcov.matchAll(new RegExp(`^${key}:(\\d+)$`, 'gm'))].reduce((t, m) => t + Number(m[1]), 0);
+  const percent = (hit: number, found: number) => ({
+    pct: found === 0 ? 100 : (100 * hit) / found,
+  });
+  return {
+    lines: percent(sum('LH'), sum('LF')),
+    functions: percent(sum('FNH'), sum('FNF')),
+    branches: percent(sum('BRH'), sum('BRF')),
+  };
 }
 
 function escapeCell(text: string): string {
@@ -113,7 +176,7 @@ function caseTable(run: SuiteRun): string[] {
   let counter = 0;
   const files = [...run.results.testResults].sort((a, b) => a.name.localeCompare(b.name));
   for (const file of files) {
-    const relative = path.relative(API_DIR, file.name);
+    const relative = path.relative(run.baseDir, file.name);
     for (const test of file.assertionResults) {
       counter += 1;
       const id = `${run.idPrefix}-${String(counter).padStart(3, '0')}`;
@@ -132,7 +195,7 @@ function failures(run: SuiteRun): string[] {
   const failed = run.results.testResults.flatMap((file) =>
     file.assertionResults
       .filter((test) => test.status === 'failed')
-      .map((test) => ({ file: path.relative(API_DIR, file.name), test })),
+      .map((test) => ({ file: path.relative(run.baseDir, file.name), test })),
   );
   if (failed.length === 0) return [];
   const lines = [`### Failures (${run.label.toLowerCase()})`, ''];
@@ -164,6 +227,9 @@ function buildReport(runs: SuiteRun[]): string {
     '- **Integration tests** (`apps/api/test/*.e2e-spec.ts`): the whole NestJS application is',
     '  started in memory and called over HTTP with Supertest, against a separate PostgreSQL',
     '  database (`ajil_test`) that is reset (migrations + seed) before the run.',
+    '- **Web unit tests** (`apps/web/src/**/*.test.ts`): pure front-end functions (money',
+    "  parsing and formatting, the API client's error handling), run with Node's built-in",
+    '  test runner (DECISIONS D-47). Their coverage counts only the files these tests load.',
     '- Every feature is tested with normal and error scenarios (invalid input, missing',
     '  authentication, wrong role, business rule violations).',
     '',
@@ -188,7 +254,7 @@ function buildReport(runs: SuiteRun[]): string {
   for (const run of runs) {
     const c = run.coverage;
     lines.push(
-      `| ${run.label} | ${pct(c?.statements.pct)} | ${pct(c?.branches.pct)} | ${pct(c?.functions.pct)} | ${pct(c?.lines.pct)} |`,
+      `| ${run.label} | ${pct(c?.statements?.pct)} | ${pct(c?.branches.pct)} | ${pct(c?.functions.pct)} | ${pct(c?.lines.pct)} |`,
     );
   }
   lines.push('');
@@ -212,6 +278,7 @@ function main(): void {
       ['--config', './test/jest-e2e.config.js', '--runInBand'],
       'coverage/integration',
     ),
+    runWebTests(),
   ];
   fs.mkdirSync(path.dirname(REPORT_FILE), { recursive: true });
   fs.writeFileSync(REPORT_FILE, buildReport(runs) + '\n');
