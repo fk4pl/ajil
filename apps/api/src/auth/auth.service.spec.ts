@@ -77,6 +77,17 @@ describe('AuthService', () => {
     );
   });
 
+  it('still verifies a password for an unknown email, so timing does not reveal which emails exist', async () => {
+    const hasher = new FakePasswordHasher();
+    const verify = jest.spyOn(hasher, 'verify');
+    const timedService = new AuthService(new FakeUserRepository([workshopUser]), hasher, jwt);
+
+    await expect(timedService.login('nobody@example.com', 'secret')).rejects.toThrow(
+      'Invalid email or password.',
+    );
+    expect(verify).toHaveBeenCalledTimes(1);
+  });
+
   it('returns the current user, or 401 if the user no longer exists', async () => {
     await expect(service.me('user-1')).resolves.toMatchObject({ id: 'user-1' });
     await expect(service.me('deleted')).rejects.toThrow(UnauthorizedException);
