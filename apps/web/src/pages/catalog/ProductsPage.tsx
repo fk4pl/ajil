@@ -1,14 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatMoney } from '../../api/money';
-import {
-  createProduct,
-  kurusToLiraText,
-  parseLiraToKurus,
-  Product,
-  searchProducts,
-  updateProduct,
-} from './catalogApi';
+import { formatMoney, kurusToLiraText, parseLiraToKurus } from '../../api/money';
+import { createProduct, Product, searchProducts, updateProduct } from './catalogApi';
 
 /** Supplier screen: add, edit and deactivate products. */
 export function ProductsPage() {
@@ -119,7 +112,7 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: () 
     event.preventDefault();
     const unitPrice = parseLiraToKurus(price);
     if (unitPrice === null || unitPrice <= 0) {
-      setFormError('Enter a positive price with at most two decimals, e.g. 125.50');
+      setFormError('Enter a positive price with at most two decimals, e.g. 1.250,50');
       return;
     }
     setFormError(null);
