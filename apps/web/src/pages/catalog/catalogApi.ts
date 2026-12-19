@@ -32,16 +32,3 @@ export const createProduct = (input: ProductInput) => api.post<Product>('/catalo
 
 export const updateProduct = (id: string, changes: Partial<ProductInput>) =>
   api.patch<Product>(`/catalog/products/${id}`, changes);
-
-/** Converts a TRY amount typed by the user ("125,50" or "125.50") to integer kuruş. */
-export function parseLiraToKurus(text: string): number | null {
-  const normalized = text.trim().replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  const [lira, kurus = ''] = normalized.split('.');
-  return Number(lira) * 100 + Number(kurus.padEnd(2, '0'));
-}
-
-/** Integer kuruş to an editable "125.50" string. */
-export function kurusToLiraText(kurus: number): string {
-  return `${Math.floor(kurus / 100)}.${String(kurus % 100).padStart(2, '0')}`;
-}

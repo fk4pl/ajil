@@ -117,7 +117,7 @@ function PaymentForm({ workshopId }: { workshopId: string }) {
           <input
             value={amount}
             inputMode="decimal"
-            placeholder="e.g. 1250.50"
+            placeholder="e.g. 1.250,50"
             onChange={(e) => setAmount(e.target.value)}
             className="w-36 rounded border border-slate-300 px-2 py-1"
           />
@@ -164,7 +164,7 @@ function PaymentForm({ workshopId }: { workshopId: string }) {
       </form>
       {amount !== '' && kurus === null && (
         <p className="mt-2 text-sm text-red-600">
-          Enter a positive amount with at most 2 decimals.
+          Enter a positive amount with at most 2 decimals, e.g. 10.000,50.
         </p>
       )}
       {record.isError && <p className="mt-2 text-sm text-red-600">{record.error.message}</p>}

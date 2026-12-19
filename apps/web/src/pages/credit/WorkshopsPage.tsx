@@ -109,7 +109,9 @@ function LimitPanel({ account, canEdit }: { account: CreditAccountOverview; canE
         </form>
       )}
       {limit !== '' && kurus === null && (
-        <p className="text-sm text-red-600">Enter a positive amount with at most 2 decimals.</p>
+        <p className="text-sm text-red-600">
+          Enter a positive amount with at most 2 decimals, e.g. 10.000,50.
+        </p>
       )}
       {change.isError && <p className="text-sm text-red-600">{change.error.message}</p>}
 
