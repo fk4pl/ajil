@@ -1,6 +1,6 @@
 # Test Report
 
-> Generated automatically by `npm run test:report` on 2026-12-19T12:01:59.060Z.
+> Generated automatically by `npm run test:report` on 2026-12-19T12:27:55.736Z.
 > Do not edit by hand: every row below comes from the JSON output of a real Jest run.
 
 ## Test strategy
@@ -25,7 +25,7 @@
 | Suite | Statements | Branches | Functions | Lines |
 |-------|------------|----------|-----------|-------|
 | Unit tests | 70.2% | 43.0% | 67.3% | 71.9% |
-| Integration tests | 93.4% | 73.4% | 91.7% | 94.1% |
+| Integration tests | 93.2% | 73.3% | 91.5% | 93.8% |
 
 ## Test cases: unit tests
 

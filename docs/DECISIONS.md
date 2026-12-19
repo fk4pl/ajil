@@ -260,6 +260,6 @@ All other libraries are the ones listed in the technology section of the project
 - **Alternative:** Vitest (the usual choice with Vite, worth adding if component tests are written later) or running web files through the API Jest setup (mixes the two apps' configurations).
 
 ### D-48: Notification amounts use `Money.format()`
-- **What:** `Money.format()` returns the Turkish display text such as "₺9.430,00", built from the integer digits. Reminder messages use it. A unit test checks that it matches `Intl.NumberFormat('tr-TR', { currency: 'TRY' })`, which the web UI uses.
+- **What:** `Money.format()` returns the Turkish display text such as "₺9.430,00", built from the integer digits. Every notification message uses it (reminders, order, invoice, payment and return notifications), and so does the `CreditLimitRule` message, which becomes the rejection reason a workshop sees. Rejection reasons already stored on past orders keep their old text. A unit test checks that it matches `Intl.NumberFormat('tr-TR', { currency: 'TRY' })`, which the web UI uses.
 - **Why:** Notification messages are stored text and shown as is, so the server must format them the same way as the rest of the UI. `toString()` ("9430.00") stays for logs and audit data.
 - **Alternative:** Store the amount separately and format it in the browser (a schema change) or use `Intl` on the server (same output, but goes through a floating-point division).
