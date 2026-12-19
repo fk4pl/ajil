@@ -1,5 +1,5 @@
 @startuml sequence-order-approval
-title Ajil – Order approval with credit check (Phase 1)
+title Ajil – Order approval with credit check (Phase 1, checked against the code in Phase 6)
 autonumber
 actor "Supplier staff" as Staff
 participant "OrdersController" as C
@@ -16,7 +16,8 @@ database PostgreSQL as DB
 
 Staff -> C : POST /api/orders/:id/approve
 note right of C : JwtAuthGuard + RolesGuard\n(SUPPLIER_ADMIN / SUPPLIER_STAFF)
-C -> S : approve(user, id)
+C -> S : approve(user, id)\n(reject(user, id, reason) takes the same path)
+S -> S : decide(user, id, manualReason)
 S -> OR : findById(id)
 OR --> S : order (workshopId)
 S -> TX : run(work)
@@ -33,26 +34,30 @@ TX -> OR : findById(id, tx)  (fresh read after the lock)
 TX -> O : Order.restore(record)
 TX -> OR : sumApprovedNotDelivered(workshopId, tx)
 TX -> CA : check({workshopId, orderTotal, approvedNotDelivered}, tx)
-CA -> CA : buildContext: account, active policy,\nledger balance, overdue invoices
+CA -> CA : buildContext(input, now, tx): account,\nactive policy, ledger balance, overdue invoices
 loop for each rule (AccountStatus, OverdueInvoice, CreditLimit)
   CA -> R : evaluate(context)
   R --> CA : RuleResult {rule, passed, message}
 end
 CA --> TX : CreditCheckResult (approved?, snapshot)
-alt every rule passed
+alt manual rejection by staff (reject endpoint)
+  TX -> O : reject(manualReason, decision)
+  O -> O : PendingApprovalState.reject()\n→ RejectedState
+else every rule passed
   TX -> O : approve(decision)
   O -> O : PendingApprovalState.approve()\n→ ApprovedState
 else a rule failed
-  TX -> O : reject(firstFailure.message, decision)
+  TX -> O : reject(result.rejectionReason, decision)
   O -> O : PendingApprovalState.reject()\n→ RejectedState
 end
 note right of O : Any other state throws\nIllegalOrderTransitionError (409)
 TX -> OR : save(order, previousStatus, tx)\n(status, snapshot, policyVersion, decidedBy)
-TX -> AL : record(ORDER_APPROVED / ORDER_REJECTED, tx)
+TX -> AL : recordDecision → record(ORDER_APPROVED /\nORDER_REJECTED, policyVersion, tx)
 TX -> DB : COMMIT (row lock released)
 deactivate TX
-S -> EV : emit(order.approved / order.rejected)
+S -> EV : publishDecision → emit(order.approved / order.rejected)
 EV -> EV : DomainEventNotificationListener\nnotifies the workshop users (Phase 2)
+S -> OR : findById(id)  (view after commit)
 S --> C : OrderView
 C --> Staff : 200 { status, rejectionReason, creditCheckSnapshot, ... }
 @enduml

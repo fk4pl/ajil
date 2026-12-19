@@ -63,6 +63,6 @@ loop for each reminder
 end
 
 S -> AL : record(REMINDER_JOB_RUN or\nREMINDER_JOB_RUN_MANUALLY, counts)
-S --> C : { date, policyVersion, dueSoonInvoices,\noverdueInvoices, notificationsCreated }
+S --> C : { date, policyVersion, dueSoonReminderDays,\ndueSoonInvoices, overdueInvoices, notificationsCreated }
 C --> Admin : 200 OK
 @enduml
