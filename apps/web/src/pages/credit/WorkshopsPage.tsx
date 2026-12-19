@@ -4,7 +4,7 @@ import { formatMoney, kurusToLiraText, parseLiraToKurus } from '../../api/money'
 import { useAuth } from '../../auth/AuthContext';
 import { CreditAccountTable } from '../reports/CreditAccountTable';
 import { CreditAccountOverview, reportsApi } from '../reports/reportsApi';
-import { creditApi } from './creditApi';
+import { creditApi, WorkshopStatus } from './creditApi';
 
 /**
  * Supplier screen: every workshop's limit, payment term, exposure and
@@ -40,11 +40,19 @@ export function WorkshopsPage() {
         />
       )}
       {selected && (
-        <LimitPanel
-          key={selected.workshopId}
-          account={accounts.data?.find((a) => a.workshopId === selected.workshopId) ?? selected}
-          canEdit={isAdmin}
-        />
+        <>
+          <LimitPanel
+            key={selected.workshopId}
+            account={accounts.data?.find((a) => a.workshopId === selected.workshopId) ?? selected}
+            canEdit={isAdmin}
+          />
+          {isAdmin && (
+            <StatusPanel
+              key={`status-${selected.workshopId}`}
+              account={accounts.data?.find((a) => a.workshopId === selected.workshopId) ?? selected}
+            />
+          )}
+        </>
       )}
     </section>
   );
@@ -177,6 +185,82 @@ function LimitPanel({ account, canEdit }: { account: CreditAccountOverview; canE
           </table>
         )}
       </div>
+    </div>
+  );
+}
+
+const STATUSES: { value: WorkshopStatus; label: string }[] = [
+  { value: 'ACTIVE', label: 'Active: orders can be approved' },
+  { value: 'ON_HOLD', label: 'On hold: new orders are rejected' },
+  { value: 'BLOCKED', label: 'Blocked: new orders are rejected' },
+];
+
+/** Admin only: change the workshop's status with a reason (kept in the audit log). */
+function StatusPanel({ account }: { account: CreditAccountOverview }) {
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState<WorkshopStatus>(account.workshopStatus);
+  const [reason, setReason] = useState('');
+  const change = useMutation({
+    mutationFn: () => creditApi.changeStatus(account.workshopId, status, reason.trim()),
+    onSuccess: () => {
+      setReason('');
+      return queryClient.invalidateQueries({ queryKey: ['reports'] });
+    },
+  });
+  const unchanged = status === account.workshopStatus;
+
+  return (
+    <div className="space-y-3 rounded border border-slate-200 bg-white p-4">
+      <h2 className="text-lg font-semibold">
+        {account.workshopName}: status {account.workshopStatus.replace('_', ' ')}
+      </h2>
+      <form
+        className="flex flex-wrap items-end gap-2 text-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!unchanged && reason.trim().length >= 3) change.mutate();
+        }}
+      >
+        <label className="flex flex-col">
+          <span className="text-xs text-slate-500">New status</span>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as WorkshopStatus)}
+            className="rounded border border-slate-300 px-2 py-1"
+          >
+            {STATUSES.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-1 flex-col">
+          <span className="text-xs text-slate-500">Reason (kept in the audit log)</span>
+          <input
+            value={reason}
+            maxLength={500}
+            onChange={(e) => setReason(e.target.value)}
+            className="rounded border border-slate-300 px-2 py-1"
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={unchanged || reason.trim().length < 3 || change.isPending}
+          className="rounded bg-slate-900 px-3 py-1.5 text-white hover:bg-slate-700 disabled:opacity-50"
+        >
+          Change status
+        </button>
+      </form>
+      <p className="text-xs text-slate-500">
+        Orders already approved and existing invoices are not affected.
+      </p>
+      {change.isError && <p className="text-sm text-red-600">{change.error.message}</p>}
+      {change.isSuccess && (
+        <p className="text-sm text-green-700">
+          Status changed from {change.data.oldStatus} to {change.data.newStatus}.
+        </p>
+      )}
     </div>
   );
 }

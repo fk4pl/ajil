@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
-import { IsDate, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import { WorkshopStatus } from '@prisma/client';
+import { IsDate, IsEnum, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 
 export class CreatePolicyVersionDto {
   @IsInt()
@@ -42,6 +43,17 @@ export class ChangeCreditLimitDto {
   paymentTermDays?: number;
 
   /** Why the terms changed; kept in the history. */
+  @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Length(3, 500)
+  reason: string;
+}
+
+export class ChangeWorkshopStatusDto {
+  @IsEnum(WorkshopStatus)
+  status: WorkshopStatus;
+
+  /** Why the status changed; kept in the audit log. */
   @IsString()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @Length(3, 500)
