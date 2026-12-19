@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS): Ajil
 
-Version 1.0, Phase 6. The functional and non-functional requirements below describe what the
+Version 1.1. The functional and non-functional requirements below describe what the
 code in this repository does; each one names where it is implemented and how it is tested, so
 it can be checked. Stakeholder findings are left for the team to complete with real data.
 
@@ -66,8 +66,9 @@ replaces a paper or spreadsheet credit book.
   of their own workshop.
 - **Supplier staff** (`SUPPLIER_STAFF`): approves and rejects orders, records deliveries,
   payments and returns, manages products, and sees the dashboard and credit accounts.
-- **Supplier admin** (`SUPPLIER_ADMIN`): everything staff can do, plus changing credit limits,
-  adding credit policy versions and running the reminder job by hand.
+- **Supplier admin** (`SUPPLIER_ADMIN`): everything staff can do, plus changing credit limits
+  and payment terms, changing a workshop's status, adding credit policy versions, managing users
+  (opening workshops, adding staff) and running the reminder job by hand.
 - **Scheduler**: the daily reminder job (not a person).
 
 ### 2.3 Operating environment
@@ -169,8 +170,9 @@ Each requirement lists the main API endpoint(s) (all under `/api`) and the tests
   `PAID` or `OVERDUE` and the open amount, and filter by status. `GET invoices`,
   `GET invoices/:id`. Tests: `invoice.spec.ts`, `invoicing.e2e-spec.ts`.
 - **FR-17** Users see an account statement: date, description, debit, credit and running
-  balance; the closing balance equals the ledger sum. Supplier users choose the workshop.
-  `GET ledger/statement`. Tests: `statement.spec.ts`, `invoicing.e2e-spec.ts`.
+  balance; the closing balance equals the ledger sum. Supplier users open the statement of any
+  workshop from the Workshops & credit screen. `GET ledger/statement` (`?workshopId=` for
+  supplier users). Tests: `statement.spec.ts`, `invoicing.e2e-spec.ts`.
 - **FR-18** Ledger entries are never updated or deleted; corrections are `REVERSAL` entries.
   Tests: `ledger-append-only.e2e-spec.ts`, `ledger-entry-factory.spec.ts`.
 
@@ -201,15 +203,31 @@ Each requirement lists the main API endpoint(s) (all under `/api`) and the tests
 
 ### 4.7 Credit limits and policy
 
-- **FR-26** Supplier admins change a workshop's credit limit with a reason; the old and new value,
-  the reason and the user are kept as history. Supplier users read the history.
+- **FR-26** Supplier admins change a workshop's credit limit and payment term with a reason; the
+  old and new values, the reason and the user are kept as history (unchanged terms → 422).
+  Supplier users read the history. A new term applies only to invoices issued afterwards.
   `PATCH credit/accounts/:workshopId/limit`, `GET credit/accounts/:workshopId/limit-history`.
   Tests: `credit.e2e-spec.ts`.
-- **FR-27** Supplier admins add a credit policy version that takes effect now or later, never in
+- **FR-27** Supplier admins add a credit policy version (default payment term for new accounts,
+  maximum overdue days before hold, due-soon reminder days) that takes effect now or later, never in
   the past; old versions are not changed. `GET credit/policies`, `POST credit/policies`.
   Tests: `policy-version.spec.ts`, `credit.e2e-spec.ts`.
 - **FR-28** Limit and policy changes do not change the due dates of existing invoices.
   Tests: "does not change existing invoices; the new limit applies to later credit checks".
+- **FR-34** Supplier admins change a workshop's status (`ACTIVE`, `ON_HOLD`, `BLOCKED`) with a
+  reason, written to the audit log; only an `ACTIVE` workshop's orders pass `AccountStatusRule`.
+  `PATCH credit/accounts/:workshopId/status`. Tests: `workshop-status.service.spec.ts`,
+  `credit.e2e-spec.ts`.
+
+### 4.11 User management
+
+- **FR-35** Supplier admins list all users (without password hashes) and add supplier staff
+  users. `GET users`, `POST users/staff`. Tests: `user-management.service.spec.ts`,
+  `users.e2e-spec.ts`.
+- **FR-36** Supplier admins open a workshop: the workshop, its credit account with the first limit
+  and the payment term of the policy in force, the first terms-history row and its first login
+  user are created in one transaction. A used email or tax number → 409; other roles → 403.
+  `POST users/workshops`. Tests: `user-management.service.spec.ts`, `users.e2e-spec.ts`.
 
 ### 4.8 Notifications and reminders
 
@@ -235,7 +253,7 @@ Each requirement lists the main API endpoint(s) (all under `/api`) and the tests
 
 - **FR-33** Every significant action (order placed, approved, rejected, cancelled, delivered,
   invoice issued, payment recorded, advance applied, return requested / decided / received,
-  limit and policy changes, reminder runs) writes an `AuditLog` row with the actor, time and data,
+  limit, term, status and policy changes, users and workshops created, reminder runs) writes an `AuditLog` row with the actor, time and data,
   in the same transaction as the action.
 
 ## 5. Non-functional requirements
@@ -334,18 +352,29 @@ Source: `docs/uml/use-case.puml`.
 - Main flow: the system lists the ledger entries in date order with debit, credit and running
   balance, ending at the ledger balance. Related: FR-17.
 
-**UC-07 Change credit limit / add policy version** (actor: supplier admin)
-- Main flow: the admin enters a new limit with a reason, or new policy values with an optional
-  start date. The system stores a history row or a new version and writes an audit record.
-- Alternative flows: start date in the past → 422; same limit → 422; staff user → 403.
+**UC-07 Change credit terms or status / add policy version** (actor: supplier admin)
+- Main flow: the admin enters a new limit and payment term with a reason, a new workshop status
+  with a reason, or new policy values with an optional start date. The system stores a history
+  row, the status or a new version and writes an audit record.
+- Alternative flows: start date in the past → 422; same limit and term, or same status → 422;
+  staff user → 403.
 - Postcondition: later credit checks use the new values; existing invoices are unchanged.
-  Related: FR-26 – FR-28.
+  Related: FR-26 – FR-28, FR-34.
 
 **UC-08 Create reminders** (actors: scheduler, supplier admin)
 - Main flow: the job reads the policy in force, finds invoices due within the reminder window or
   overdue, and creates one notification per invoice, workshop user and day.
 - Alternative flows: no policy in force → 422; a second run on the same day creates nothing new.
 - Related: FR-30. Sequence: `docs/uml/sequence-reminder-job.puml`.
+
+**UC-09 Open a workshop** (actor: supplier admin)
+- Main flow: the admin enters the workshop's name, tax number, phone, address and credit limit
+  and its first user's name, email and password. The system creates the workshop, its credit
+  account (payment term from the policy in force), the first terms-history row and the login in
+  one transaction and writes audit records.
+- Alternative flows: email or tax number already used → 409 and nothing is created; invalid
+  input → 400; staff or workshop user → 403.
+- Postcondition: the new user can log in and order up to the limit. Related: FR-35, FR-36.
 
 ## 7. Appendices
 

@@ -607,11 +607,18 @@ and available credit use the credit check's formula (`availableCredit()`); "near
 ≥ 80% of the limit (`reports/domain/credit-usage.ts`, D-43). The overview is in the reports module because
 credit cannot import orders (D-44).
 
-**Policy versions and limit history** (`credit/credit-policy.service.ts`, `credit/credit-limit.service.ts`):
-a policy change is a new version that starts now or later (`credit/domain/policy-version.ts`); a limit
-change locks the credit account row like an approval, updates the limit and appends a
-`CreditLimitChange` row in one transaction. Neither touches existing invoices or their due dates (rule 6,
-D-45; integration test: an invoice's due date is unchanged and the next approval uses the new limit).
+**Policy versions and terms history** (`credit/credit-policy.service.ts`, `credit/credit-limit.service.ts`):
+a policy change is a new version that starts now or later (`credit/domain/policy-version.ts`), saved with
+its audit record in one transaction. A terms change locks the credit account row like an approval, updates
+the limit and the payment term and appends a `CreditLimitChange` row with the old and new values of both in
+one transaction. The policy's payment term is only the default for new accounts (D-55). Neither touches
+existing invoices or their due dates (rule 6, D-45; integration tests: an invoice's due date is unchanged,
+the next approval uses the new limit, and only the next invoice uses a new term).
+
+**Workshop status** (`credit/workshop-status.service.ts`, D-56): the admin sets `ACTIVE`, `ON_HOLD` or
+`BLOCKED` with a reason under the same account row lock; the reason goes to the audit log. Only
+`AccountStatusRule` reads the status, so no other code changed (integration test: an `ON_HOLD` workshop's
+next order is rejected by that rule).
 
 **Module dependencies:** `NotificationsModule` imports `InvoicingModule` (invoice repository) and
 `CreditModule` (policy repository). `ReportsModule` imports `CreditModule`, `LedgerModule`, `OrdersModule`
@@ -625,11 +632,29 @@ now also exports `CREDIT_ACCOUNT_REPOSITORY` and `CREDIT_POLICY_REPOSITORY`.
 read); `pages/reports/DashboardPage.tsx` (four figures, workshops near their limit, and for the admin the
 **"Run reminder job now"** button that shows how many reminders were created, "already sent today" on a
 repeat); `pages/credit/WorkshopsPage.tsx` (credit usage per workshop, near-limit rows highlighted; admin
-changes a limit with a reason; limit history); `pages/credit/CreditPolicyPage.tsx` (versions with the one
+changes the limit and payment term with a reason, and the workshop status; terms history; a
+**Statement** link to `pages/ledger/StatementPage.tsx` (`SupplierStatementPage`, the same table the workshop sees)); `pages/credit/CreditPolicyPage.tsx` (versions with the one
 in force marked; admin form for a new version, prefilled with the current values). The
 `PlaceholderPage` skeleton component is removed because no screen uses it any more.
 
-### 5.7 Quality and security
+### 5.7 User management
+
+| Endpoint | Access | Description |
+|----------|--------|-------------|
+| `GET /api/users` | Admin | Every user with role and workshop, never the password hash |
+| `POST /api/users/staff` | Admin | Adds a `SUPPLIER_STAFF` user |
+| `POST /api/users/workshops` | Admin | Opens a workshop with its credit account and first login user |
+
+`UserManagementService` (`apps/api/src/users/`) opens a workshop in one transaction: it reads the policy in
+force for the payment term, refuses a used tax number or email (409), then `UserAdminRepository` creates the
+workshop, its `CreditAccount`, the first `CreditLimitChange` row (0 → limit) and the `WORKSHOP` user, and
+two audit records are written. Passwords are hashed with the existing `PasswordHasher` before the
+transaction (bcrypt is slow on purpose). A unique-index violation from a simultaneous request is turned into
+the same 409 by the repository. Writing users goes through its own `UserAdminRepository`, so the login's
+`UserRepository` stays a small read-only interface (Interface Segregation). Screen:
+`pages/users/UsersPage.tsx` (admin only, "Users" in the navigation). Decision: D-57.
+
+### 5.8 Quality and security
 
 No new business module; this phase checks and hardens what exists.
 
