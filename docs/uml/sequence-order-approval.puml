@@ -1,5 +1,5 @@
 @startuml sequence-order-approval
-title Ajil – Order approval with credit check (Phase 1, checked against the code in Phase 6)
+title Ajil – Order approval with credit check
 autonumber
 actor "Supplier staff" as Staff
 participant "OrdersController" as C
@@ -56,7 +56,7 @@ TX -> AL : recordDecision → record(ORDER_APPROVED /\nORDER_REJECTED, policyVer
 TX -> DB : COMMIT (row lock released)
 deactivate TX
 S -> EV : publishDecision → emit(order.approved / order.rejected)
-EV -> EV : DomainEventNotificationListener\nnotifies the workshop users (Phase 2)
+EV -> EV : DomainEventNotificationListener\nnotifies the workshop users
 S -> OR : findById(id)  (view after commit)
 S --> C : OrderView
 C --> Staff : 200 { status, rejectionReason, creditCheckSnapshot, ... }

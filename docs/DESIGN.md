@@ -1,8 +1,7 @@
 # Design Document: Ajil
 
 This document describes the architecture, the modules, the data model and where each design
-pattern and OOP/SOLID principle is applied. Each module owner adds their section during their
-phase. Decisions and their alternatives are explained in [DECISIONS.md](DECISIONS.md).
+pattern and OOP/SOLID principle is applied. Decisions and their alternatives are explained in [DECISIONS.md](DECISIONS.md).
 
 ## 1. Architecture
 
@@ -46,7 +45,7 @@ Cross-cutting parts (`apps/api/src`):
 | Domain events | `shared/events/domain-events.ts` | Event classes and names (Observer) |
 | Audit log | `shared/audit/*` | `AuditLogRepository.record(...)` |
 | Business calendar | `shared/domain/business-calendar.ts` | "Today" and day counts in Europe/Istanbul (reminders, dashboard) |
-| Security headers, cookies | `app.setup.ts` | `helmet` and `cookie-parser`, shared with the integration tests (Phase 6) |
+| Security headers, cookies | `app.setup.ts` | `helmet` and `cookie-parser`, shared with the integration tests |
 | CORS | `main.ts` | CORS restricted to `WEB_ORIGIN` with credentials |
 | Configuration check | `common/config/env.validation.ts` | Start-up fails without `DATABASE_URL` / `JWT_SECRET`, or with a weak secret in production (D-53) |
 | Rate limiting | `auth/auth.controller.ts` | At most 5 login attempts per minute (`@nestjs/throttler`) |
@@ -67,7 +66,7 @@ Cross-cutting parts (`apps/api/src`):
 | `reports` | `apps/api/src/reports` | 5 | Supplier dashboard, credit account overview (read-only) |
 
 Each module has a `<name>.module.ts`, a controller, and a `repositories/` folder with its
-repository interfaces and injection tokens (created in Phase 0, extended by the owner).
+repository interfaces and injection tokens (one interface per aggregate, each with its injection token).
 
 ### 1.3 Frontend structure
 
@@ -104,13 +103,13 @@ Key rules enforced by the schema:
 
 ## 3. Design patterns
 
-| Pattern | Where | Status |
-|---------|-------|--------|
-| Repository | `apps/api/src/*/repositories/*.repository.ts` | Interfaces in Phase 0, implementations per phase |
-| Observer | `apps/api/src/shared/events/domain-events.ts`, `apps/api/src/notifications/listeners/` | Events in Phase 0; notification listener in Phase 2; more listeners in Phases 3–5 |
-| Strategy | `apps/api/src/credit/domain/` (credit rules); `apps/api/src/payments/domain/` (payment allocation) | Credit rules done in Phase 1; allocation done in Phase 3 |
-| State | `apps/api/src/orders/domain/` (order lifecycle); `apps/api/src/returns/domain/` (return lifecycle) | Orders done in Phase 1; returns done in Phase 4 |
-| Factory | `apps/api/src/ledger/domain/ledger-entry-factory.ts` | Done in Phase 2 |
+| Pattern | Where | In short |
+|---------|-------|----------|
+| Repository | `apps/api/src/*/repositories/*.repository.ts` | An interface and injection token per aggregate; Prisma implementations next to it |
+| Observer | `apps/api/src/shared/events/domain-events.ts`, `apps/api/src/notifications/listeners/` | Services publish domain events; the notification listener subscribes |
+| Strategy | `apps/api/src/credit/domain/` (credit rules); `apps/api/src/payments/domain/` (payment allocation) | Three credit rules; FIFO allocation for payments, advances and return credit |
+| State | `apps/api/src/orders/domain/` (order lifecycle); `apps/api/src/returns/domain/` (return lifecycle) | One class per status; illegal transitions throw 409 |
+| Factory | `apps/api/src/ledger/domain/ledger-entry-factory.ts` | Every ledger entry type with the right sign and reference |
 
 ### 3.1 Repository
 
@@ -123,7 +122,7 @@ Key rules enforced by the schema:
 - **Alternative:** Calling Prisma from services: less code, but services become hard to unit-test and
   tied to one ORM.
 
-### 3.2 Observer *(events Phase 0, listener Phase 2)*
+### 3.2 Observer
 
 - **Where:**
   - Subject / events: `apps/api/src/shared/events/domain-events.ts`. Each event is a class that
@@ -133,9 +132,9 @@ Key rules enforced by the schema:
   - Publishers: `OrderService.decide()` publishes `OrderApprovedEvent` / `OrderRejectedEvent`, and
     `OrderService.deliver()` publishes the `InvoiceIssuedEvent` that
     `InvoicingService.issueForDelivery()` returns (`apps/api/src/orders/order.service.ts`).
-    `PaymentService.record()` publishes `PaymentRecordedEvent` (Phase 3,
+    `PaymentService.record()` publishes `PaymentRecordedEvent` (
     `apps/api/src/payments/payment.service.ts`); `ReturnService.approve()/reject()` publish
-    `ReturnDecidedEvent` and `ReturnService.receive()` publishes `ReturnReceivedEvent` (Phase 4,
+    `ReturnDecidedEvent` and `ReturnService.receive()` publishes `ReturnReceivedEvent` (
     `apps/api/src/returns/return.service.ts`).
   - Observer: `apps/api/src/notifications/listeners/domain-event-notification.listener.ts`
     (`DomainEventNotificationListener`). Its `@OnEvent(...)` methods turn `ORDER_APPROVED`,
@@ -168,9 +167,9 @@ Key rules enforced by the schema:
   follow, but orders would depend on notifications, every new reaction would edit the order service, and
   a notification failure could fail the order use case.
 
-### 3.3 Strategy: credit rules and payment allocation *(Phase 1, Phase 3)*
+### 3.3 Strategy: credit rules and payment allocation
 
-**Credit rules (Phase 1)**
+**Credit rules**
 
 - **Where:**
   - Interface: `apps/api/src/credit/domain/credit-rule.ts` (`CreditRule` with `name` and
@@ -192,7 +191,7 @@ Key rules enforced by the schema:
   every new rule edits the same method, rules cannot be tested separately, and the per-rule result
   needed for the snapshot is harder to produce.
 
-**Payment allocation (Phase 3)**
+**Payment allocation**
 
 - **Where:**
   - Interface: `apps/api/src/payments/domain/payment-allocation-strategy.ts`
@@ -215,14 +214,14 @@ Key rules enforced by the schema:
   rule is pure calculation with `Money`, so `fifo-allocation.strategy.spec.ts` tests every case
   (exact, partial, several invoices, overpayment, ties, paid invoices, invalid amount) without a
   database. The same strategy is reused for advances, so a payment and a later use of its advance can
-  never follow different rules. Phase 4 reuses it again for return credit: `PaymentsModule` exports the
+  never follow different rules. Return credit reuses it too: `PaymentsModule` exports the
   `PAYMENT_ALLOCATION_STRATEGY` token and `ReturnCreditService` injects it, so changing the rule in one
   line changes it for payments, advances and return credit together (D-36).
 - **Alternative:** A loop inside `PaymentService.record()`. Shorter, but the allocation rule would be
   mixed with transactions and repositories, could only be tested through the service, and changing the
   rule would mean editing the service (and the advance code next to it).
 
-### 3.4 State: order lifecycle *(Phase 1)*
+### 3.4 State: order lifecycle
 
 - **Where:**
   - Abstract state: `apps/api/src/orders/domain/order-state.ts` (`OrderState` with `approve()`,
@@ -246,7 +245,7 @@ Key rules enforced by the schema:
   Less code, but behaviour per state cannot grow (for example, extra checks on delivery), and it is
   easy to forget the check in a new use case.
 
-**Return lifecycle (Phase 4).** The same pattern, so both lifecycles are explained the same way:
+**Return lifecycle.** The same pattern, so both lifecycles are explained the same way:
 
 - Abstract state `apps/api/src/returns/domain/return-state.ts` (`ReturnState` with `approve()`,
   `reject()`, `receive()`; default: throw `IllegalReturnTransitionError`, HTTP 409).
@@ -258,7 +257,7 @@ Key rules enforced by the schema:
 - Diagram: `docs/uml/state-return.puml`. The most important illegal move is receiving a return that was
   not approved: it would credit the workshop for parts the supplier never agreed to take back.
 
-### 3.5 Factory: `LedgerEntryFactory` *(Phase 2)*
+### 3.5 Factory: `LedgerEntryFactory`
 
 - **Where:**
   - Factory: `apps/api/src/ledger/domain/ledger-entry-factory.ts`. One method per business event:
@@ -270,8 +269,8 @@ Key rules enforced by the schema:
     amount as `Money`. `LedgerEntryRepository.append(draft)` is the only way to save an entry, and it
     takes a draft, not raw database input.
   - Client: `InvoicingService.issueForDelivery()` (`apps/api/src/invoicing/invoicing.service.ts`) calls
-    `ledgerEntries.invoice(...)`; `PaymentService.record()` (Phase 3) calls `payment()` and
-    `ReturnService.receive()` (Phase 4) calls `returnCredit()`. `LedgerModule` provides and exports the factory.
+    `ledgerEntries.invoice(...)`; `PaymentService.record()` calls `payment()` and
+    `ReturnService.receive()` calls `returnCredit()`. `LedgerModule` provides and exports the factory.
 - **How it prevents mistakes:** callers always pass a **positive** amount and choose the method that
   names what happened; they never write a sign. The factory rejects zero and negative amounts
   (`INVALID_LEDGER_AMOUNT`), so a caller cannot flip the sign by accident. A reversal always adds up to
@@ -291,7 +290,7 @@ Key rules enforced by the schema:
 | Principle | Where | How |
 |-----------|-------|-----|
 | Encapsulation | `apps/api/src/shared/domain/money.ts`, `apps/api/src/orders/domain/order.ts`, `apps/api/src/returns/domain/product-return.ts`, `apps/api/src/invoicing/domain/invoice.ts` | `Money`: private constructor and field, immutable, arithmetic inside the class. `Order`: private state, changed only through `approve`/`reject`/`cancel`/`markDelivered`. `ProductReturn`: private state, changed only through `approve`/`reject`/`receive`; the line amounts are computed from the invoice price inside `request()`. `Invoice`: open amount and status are calculated inside the class and cannot be set from outside |
-| Single Responsibility | `auth/auth.service.ts`, `auth/password/bcrypt-password-hasher.ts`, `catalog/catalog.service.ts`, `orders/order.service.ts`, `credit/credit-approval.service.ts`, `invoicing/invoicing.service.ts`, `ledger/ledger.service.ts`, `ledger/domain/ledger-entry-factory.ts`, `payments/payment.service.ts`, `payments/domain/fifo-allocation.strategy.ts`, `returns/return.service.ts`, `returns/return-credit.service.ts`, `notifications/reminder.service.ts`, `notifications/reminder.job.ts`, `notifications/notification.service.ts`, `credit/credit-policy.service.ts`, `credit/credit-limit.service.ts`, `reports/reports.service.ts` | Login, hashing, catalogue, order use cases, the credit check, invoicing, the statement, building ledger entries, payment use cases, the allocation rule, return use cases and where return credit goes are separate classes; each credit rule checks one thing. Phase 5: the reminder use case, *when* it runs (the cron job), reading notifications, policy versions, limit changes and the read-only figures are separate classes too |
+| Single Responsibility | `auth/auth.service.ts`, `auth/password/bcrypt-password-hasher.ts`, `catalog/catalog.service.ts`, `orders/order.service.ts`, `credit/credit-approval.service.ts`, `invoicing/invoicing.service.ts`, `ledger/ledger.service.ts`, `ledger/domain/ledger-entry-factory.ts`, `payments/payment.service.ts`, `payments/domain/fifo-allocation.strategy.ts`, `returns/return.service.ts`, `returns/return-credit.service.ts`, `notifications/reminder.service.ts`, `notifications/reminder.job.ts`, `notifications/notification.service.ts`, `credit/credit-policy.service.ts`, `credit/credit-limit.service.ts`, `reports/reports.service.ts` | Login, hashing, catalogue, order use cases, the credit check, invoicing, the statement, building ledger entries, payment use cases, the allocation rule, return use cases and where return credit goes are separate classes; each credit rule checks one thing. The reminder use case, *when* it runs (the cron job), reading notifications, policy versions, limit changes and the read-only figures are separate classes too |
 | Open/Closed | `shared/events/domain-events.ts`, `notifications/listeners/domain-event-notification.listener.ts`, `credit/credit.module.ts`, `payments/payments.module.ts` | The notification listener was added without changing `OrderService`; a new credit rule is a new `CreditRule` class added to the `CREDIT_RULES` list; a new allocation rule is a new `PaymentAllocationStrategy` bound to `PAYMENT_ALLOCATION_STRATEGY` |
 | Liskov Substitution | `PrismaUserRepository` / fake in `auth.service.spec.ts`; fakes in `orders/order.service.spec.ts` | Any repository implementation can replace another; any `CreditRule` can stand in the rule list (`credit-approval.service.spec.ts` uses a custom rule) |
 | Interface Segregation | `*/repositories/*.repository.ts`, `auth/password/password-hasher.ts`, `credit/domain/credit-rule.ts`, `payments/domain/payment-allocation-strategy.ts`, `payments/repositories/workshop-lookup.repository.ts` | Small interfaces, one per aggregate or concern; `CreditRule` and `PaymentAllocationStrategy` have a single method; payments reads workshops through a two-method `WorkshopLookup` instead of a full workshop repository; limit changes have their own `CreditLimitRepository` (`credit/repositories/credit-limit.repository.ts`), so the credit check's `CreditAccountRepository` does not grow |
@@ -300,10 +299,10 @@ Key rules enforced by the schema:
 
 ## 5. Module sections
 
-Each module owner adds a section here: use cases, endpoints, domain classes, patterns, and the
-sequence diagram of the main use case.
+One section per business area: use cases, endpoints, domain classes, patterns, and the sequence
+diagram of the main use case.
 
-### 5.1 Auth (Phase 0)
+### 5.1 Auth
 
 | Endpoint | Access | Description |
 |----------|--------|-------------|
@@ -314,7 +313,7 @@ sequence diagram of the main use case.
 The JWT contains the user id, role and workshop id. `JwtAuthGuard` verifies it on every request and
 puts the user on `request.user`; controllers read it with `@CurrentUser()`.
 
-### 5.2 Catalogue, orders and credit check (Phase 1)
+### 5.2 Catalogue, orders and credit check
 
 **Use cases:** browse and search the catalogue; manage products (supplier); keep a cart and place an
 order on credit with an available-credit preview; cancel a pending order (workshop); approve with
@@ -349,11 +348,11 @@ updates the row if its status is still the one that was read, as a second guard 
 changes. `OrderApprovedEvent` / `OrderRejectedEvent` are published after the commit. The sequence
 diagram is `docs/uml/sequence-order-approval.puml`.
 
-**Data from Phase 2 modules:** the credit check needs the ledger balance and the open invoices. Phase
-1 added `PrismaLedgerEntryRepository` (`ledger/repositories/`) and `PrismaInvoiceRepository`
-(`invoicing/repositories/`) for the existing interfaces, and the ledger and invoicing modules export
-them. The invoice open amount used by `OverdueInvoiceRule` is calculated by the `Invoice` domain
-class of Phase 2 (`credit/domain/overdue.ts` calls `Invoice.overdueDays()`).
+**Data from the ledger and invoicing modules:** the credit check needs the ledger balance and the
+open invoices. `PrismaLedgerEntryRepository` (`ledger/repositories/`) and `PrismaInvoiceRepository`
+(`invoicing/repositories/`) implement the shared interfaces, and the ledger and invoicing modules
+export them. The invoice open amount used by `OverdueInvoiceRule` is calculated by the `Invoice`
+domain class (`credit/domain/overdue.ts` calls `Invoice.overdueDays()`).
 
 **Screens** (`apps/web/src/pages/`): `catalog/CatalogPage.tsx` (search, brand filter, add to cart),
 `orders/CartPage.tsx` (cart in `localStorage`, credit preview, place order),
@@ -361,7 +360,7 @@ class of Phase 2 (`credit/domain/overdue.ts` calls `Invoice.overdueDays()`).
 (status filter, rule-by-rule credit check, approve, reject with reason), `catalog/ProductsPage.tsx`
 (create, edit, activate/deactivate).
 
-### 5.3 Delivery, invoicing and ledger (Phase 2)
+### 5.3 Delivery, invoicing and ledger
 
 **Use cases:** record the delivery of an approved order, which automatically issues the invoice and
 adds its ledger entry (supplier); list invoices with their derived status (both roles); view the account
@@ -385,7 +384,7 @@ instead, the modules would form a cycle (orders → credit → invoicing → ord
 1. Lock the workshop's `CreditAccount` row (same lock as the approval) and read `paymentTermDays`.
 2. Re-read the order and call `order.markDelivered(deliveredAt)`: `ApprovedState.deliver()` is the only
    state that allows it; every other state throws `IllegalOrderTransitionError` (409).
-3. Save the order (with the status guard from Phase 1).
+3. Save the order (with the status guard of the approval).
 4. `InvoicingService.issueForDelivery()`: save the `Delivery`; take the next number
    (`nextInvoiceNumber`, `INV-00001` …); `dueDate = Invoice.dueDateFor(deliveredAt, paymentTermDays)`;
    save the invoice with lines copied from the order (prices at order time); build the entry with
@@ -399,8 +398,7 @@ the ledger balance in the same transaction.
 **Domain classes:**
 
 - `invoicing/domain/invoice.ts`: `Invoice` read model. `openAmount = amount − payment allocations −
-  return credit allocations` (Phase 4 changed the second term from "the invoice's own received
-  returns" to allocations, so credit from a return on another invoice counts too; D-35). Allocations
+  return credit allocations` (allocations rather than "the invoice's own received returns", so credit from a return on another invoice counts too; D-35). Allocations
   never exceed the open amount; the clamp at zero is only a safety net.
   `status(now)`: `PAID` if nothing is open, otherwise `OVERDUE` after the due date, otherwise
   `PARTIALLY_PAID` if something was settled, otherwise `OPEN`. Nothing is stored (rule: derived status).
@@ -414,14 +412,14 @@ the ledger balance in the same transaction.
 
 **Repositories:** `InvoiceRepository` (extended: `findMany`, `findLatestNumber`, `create`),
 `DeliveryRepository` (new), `LedgerEntryRepository.append(draft)`, and `NotificationRepository`
-(`createForWorkshopUsers` for the listener; Phase 5 builds the notification screens on it).
+(`createForWorkshopUsers` for the listener; the notification screens build on it).
 
 **Screens** (`apps/web/src/pages/`): `invoicing/DeliveriesPage.tsx` (supplier: approved orders with
 "Record delivery", optional date and note; all invoices with status), `invoicing/MyInvoicesPage.tsx`
 (workshop: status filter, open total, lines, paid and returned amounts), `ledger/StatementPage.tsx`
 (workshop: date, description, debit, credit, running balance, totals, current balance).
 
-### 5.4 Payments (Phase 3)
+### 5.4 Payments
 
 **Use cases:** record a payment received from a workshop, which is allocated to its open invoices
 oldest due date first (supplier); keep any overpayment as workshop credit (advance) and use it
@@ -440,7 +438,7 @@ automatically for the next invoice; list and read payments (supplier: all; works
 2. Lock the workshop's `CreditAccount` row with `CreditApprovalService.lockAccount()`: the same lock as
    approval and delivery, so two payments (or a payment and a delivery) of one workshop run one after the
    other and cannot allocate the same open amount twice (D-30).
-3. Read the workshop's invoices; each open amount comes from the `Invoice` read model (Phase 2).
+3. Read the workshop's invoices; each open amount comes from the `Invoice` read model.
 4. `FifoAllocationStrategy.allocate(amount, openInvoices)` → allocations and remainder (section 3.3).
 5. Save the `Payment` with its `PaymentAllocation` rows; build the entry with
    `LedgerEntryFactory.payment()` (−amount) and append it; write the `PAYMENT_RECORDED` audit record
@@ -476,7 +474,7 @@ optional date; the result shows each allocation and the credit kept; recent paym
 allocations). The amount typed in lira is turned into kuruş as text (`parseLiraToKurus` in
 `apps/web/src/api/money.ts`), never through floating-point arithmetic.
 
-### 5.5 Returns (Phase 4)
+### 5.5 Returns
 
 **Use cases:** request a return of parts from an own invoice (workshop); approve or reject a request,
 record that the parts were received (supplier); credit the workshop on receipt; apply unused return credit
@@ -514,7 +512,7 @@ price.
 6. After the commit, publish `ReturnReceivedEvent`; the listener tells the workshop how much was credited
    and how much was kept as credit.
 
-**Return credit on a paid invoice (resolves the open point of D-33):** before Phase 4, an invoice's open
+**Return credit on a paid invoice (resolves the open point of D-33):** at first, an invoice's open
 amount subtracted only its own received returns and stopped at zero, so the credit of a return on an
 already paid invoice reached no invoice: another invoice stayed `OPEN`/`OVERDUE` and `OverdueInvoiceRule`
 could hold the workshop for money it did not owe. Now return credit is *allocated*, exactly like a
@@ -550,7 +548,7 @@ of own requests with status and where the credit went) and `ReturnsManagementPag
 by status, approve, reject with a reason, record "parts received"; shows the credit applied per invoice
 and any unused credit). The invoice detail labels the second deduction "Return credit".
 
-### 5.6 Reminders, notifications and dashboard (Phase 5)
+### 5.6 Reminders, notifications and dashboard
 
 **Use cases:** create due-soon and overdue reminders every morning (scheduler) or on demand (admin's
 demo button); read own notifications and mark them as read (every user); see the dashboard and every
@@ -612,10 +610,10 @@ read); `pages/reports/DashboardPage.tsx` (four figures, workshops near their lim
 **"Run reminder job now"** button that shows how many reminders were created, "already sent today" on a
 repeat); `pages/credit/WorkshopsPage.tsx` (credit usage per workshop, near-limit rows highlighted; admin
 changes a limit with a reason; limit history); `pages/credit/CreditPolicyPage.tsx` (versions with the one
-in force marked; admin form for a new version, prefilled with the current values). The Phase 0
-`PlaceholderPage` component is removed because no screen uses it any more.
+in force marked; admin form for a new version, prefilled with the current values). The
+`PlaceholderPage` skeleton component is removed because no screen uses it any more.
 
-### 5.7 Quality and delivery (Phase 6)
+### 5.7 Quality and security
 
 No new business module; this phase checks and hardens what exists.
 

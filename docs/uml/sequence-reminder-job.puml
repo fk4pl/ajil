@@ -1,5 +1,5 @@
 @startuml sequence-reminder-job
-title Ajil – Daily reminder job (Phase 5)
+title Ajil – Daily reminder job
 autonumber
 actor "Scheduler\n(@Cron 0 8 * * *,\nEurope/Istanbul)" as Cron
 actor "Supplier admin\n(demo button)" as Admin

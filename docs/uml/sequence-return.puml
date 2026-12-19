@@ -1,5 +1,5 @@
 @startuml sequence-return
-title Ajil – Return request, approval and receipt (Phase 4, checked against the code in Phase 6)
+title Ajil – Return request, approval and receipt
 autonumber
 actor "Workshop user" as W
 actor "Supplier staff" as Staff

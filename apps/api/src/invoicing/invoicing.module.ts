@@ -8,7 +8,7 @@ import { PrismaDeliveryRepository } from './repositories/prisma-delivery.reposit
 import { PrismaInvoiceRepository } from './repositories/prisma-invoice.repository';
 
 /**
- * Phase 2: deliveries and invoices. InvoicingService is exported for the
+ * Deliveries and invoices. InvoicingService is exported for the
  * orders module (recording a delivery); the repository for the credit check.
  */
 @Module({

@@ -1,5 +1,5 @@
 @startuml sequence-delivery-invoice
-title Ajil – Delivery → invoice → ledger entry (Phase 2, checked against the code in Phase 6)
+title Ajil – Delivery → invoice → ledger entry
 autonumber
 actor "Supplier staff" as Staff
 participant "OrdersController" as C

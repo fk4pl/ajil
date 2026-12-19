@@ -183,7 +183,7 @@ export class Order {
   }
 
   /**
-   * Called when the delivery is recorded (Phase 2). The delivery date may be
+   * Called when the delivery is recorded. The delivery date may be
    * entered afterwards, but it cannot be in the future or before the approval.
    */
   markDelivered(at: Date = new Date(), now: Date = new Date()): void {
