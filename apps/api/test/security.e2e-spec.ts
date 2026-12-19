@@ -41,7 +41,7 @@ describe('Security and validation (integration)', () => {
 
     it('returns 403 when a workshop user calls a supplier-only endpoint', async () => {
       const response = await request(app.getHttpServer())
-        .get('/api/reports/status')
+        .get('/api/reports/dashboard')
         .set('Cookie', workshopCookie)
         .expect(403);
       expect(response.body.error.code).toBe('FORBIDDEN');

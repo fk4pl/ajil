@@ -5,9 +5,8 @@ import { TransactionClient } from '../../shared/persistence/transaction-runner';
 import { NotificationRepository, WorkshopNotification } from './notification.repository';
 
 /**
- * Added in Phase 2 for the domain event listeners (createForWorkshopUsers).
- * The other methods are small and follow the Phase 0 interface; Phase 5
- * (notifications owner) builds the screens and reminders on top of them.
+ * Phase 2 added createForWorkshopUsers for the domain event listeners;
+ * Phase 5 added the dedupKey handling used by the daily reminders.
  */
 @Injectable()
 export class PrismaNotificationRepository implements NotificationRepository {
@@ -35,7 +34,12 @@ export class PrismaNotificationRepository implements NotificationRepository {
         type: notification.type,
         message: notification.message,
         relatedInvoiceId: notification.relatedInvoiceId ?? null,
+        // One key per user, because a workshop can have several users.
+        dedupKey: notification.dedupKey ? `${notification.dedupKey}:${user.id}` : null,
       })),
+      // A row whose dedupKey already exists is skipped by the unique index,
+      // so two runs of the reminder job on the same day cannot duplicate it.
+      skipDuplicates: true,
     });
     return result.count;
   }
@@ -47,11 +51,14 @@ export class PrismaNotificationRepository implements NotificationRepository {
     });
   }
 
-  /** Only the owner can mark a notification as read. */
-  async markRead(id: string, userId: string): Promise<void> {
-    await this.prisma.notification.updateMany({
+  /** Only the owner can mark a notification as read; the userId is part of the filter. */
+  async markRead(id: string, userId: string): Promise<boolean> {
+    const updated = await this.prisma.notification.updateMany({
       where: { id, userId, readAt: null },
       data: { readAt: new Date() },
     });
+    if (updated.count > 0) return true;
+    // Nothing updated: either it was already read, or it is not this user's.
+    return (await this.prisma.notification.count({ where: { id, userId } })) > 0;
   }
 }

@@ -1,0 +1,68 @@
+@startuml sequence-reminder-job
+title Ajil – Daily reminder job (Phase 5)
+autonumber
+actor "Scheduler\n(@Cron 0 8 * * *,\nEurope/Istanbul)" as Cron
+actor "Supplier admin\n(demo button)" as Admin
+participant "ReminderJob" as J
+participant "NotificationsController" as C
+participant "ReminderService" as S
+participant "CreditPolicyRepository" as PR
+participant "InvoiceRepository" as IR
+participant "reminderFor()\n(domain rule)" as RF
+participant "Invoice\n(read model)" as INV
+participant "NotificationRepository" as NR
+participant "AuditLogRepository" as AL
+database PostgreSQL as DB
+
+alt every morning at 08:00 Istanbul time
+  Cron -> J : runDaily()
+  J -> S : run(actorId = null)
+else admin presses "Run reminder job now"
+  Admin -> C : POST /api/notifications/reminders/run
+  note right of C : JwtAuthGuard + RolesGuard\n(SUPPLIER_ADMIN only, else 403)
+  C -> S : run(actorId = admin.id)
+end
+
+S -> PR : findActive(now)
+PR --> S : policy (version, dueSoonReminderDays)\n(else NO_ACTIVE_POLICY, 422)
+S -> IR : findMany({})
+IR --> S : invoices with payment and\nreturn credit allocations
+
+loop for each invoice
+  S -> RF : reminderFor(invoice, now, dueSoonReminderDays)
+  RF -> INV : Invoice.from(row).status(now), openAmount
+  note right of INV
+    open = amount − payment allocations
+           − return credit allocations
+    An advance is a payment allocation, so an
+    invoice paid by an advance is PAID.
+  end note
+  alt PAID
+    RF --> S : null (no reminder)
+  else OVERDUE
+    RF --> S : INVOICE_OVERDUE reminder
+  else due within N Istanbul calendar days
+    RF --> S : INVOICE_DUE_SOON reminder
+  else due later
+    RF --> S : null
+  end
+end
+note right of RF
+  "today" = businessDate(now) in Europe/Istanbul
+  dedupKey = TYPE:<invoiceId>:<Istanbul date>
+end note
+
+loop for each reminder
+  S -> NR : createForWorkshopUsers({ workshopId, type,\nmessage, relatedInvoiceId, dedupKey })
+  NR -> DB : INSERT one notification per workshop user\n(dedupKey + ":" + userId) ON CONFLICT DO NOTHING
+  note right of DB
+    Notification.dedupKey is UNIQUE: a second run on
+    the same day inserts nothing (skipDuplicates).
+  end note
+  NR --> S : number created
+end
+
+S -> AL : record(REMINDER_JOB_RUN or\nREMINDER_JOB_RUN_MANUALLY, counts)
+S --> C : { date, policyVersion, dueSoonInvoices,\noverdueInvoices, notificationsCreated }
+C --> Admin : 200 OK
+@enduml

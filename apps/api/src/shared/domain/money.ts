@@ -19,7 +19,10 @@ export class Money {
   /** Creates Money from an integer number of kuruş. */
   static fromKurus(kurus: number): Money {
     if (!Number.isSafeInteger(kurus)) {
-      throw new DomainError('INVALID_MONEY', `Money must be a whole number of kuruş, got ${kurus}.`);
+      throw new DomainError(
+        'INVALID_MONEY',
+        `Money must be a whole number of kuruş, got ${kurus}.`,
+      );
     }
     // Avoid storing -0, which would make equals() and toString() confusing.
     return new Money(kurus === 0 ? 0 : kurus);
@@ -104,13 +107,27 @@ export class Money {
     return this.kurus <= other.kurus;
   }
 
-  /** Plain text such as "-1234.50"; formatting with separators is the UI's job. */
+  /** Plain text such as "-1234.50", for logs and audit data. */
   toString(): string {
     const sign = this.kurus < 0 ? '-' : '';
     const absolute = Math.abs(this.kurus);
     const lira = Math.floor(absolute / 100);
     const kurus = String(absolute % 100).padStart(2, '0');
     return `${sign}${lira}.${kurus}`;
+  }
+
+  /**
+   * Turkish display format such as "₺9.430,00" or "-₺1.234,50", the same text
+   * the web UI shows (Intl tr-TR currency). Built from the integer digits, so
+   * no floating-point rounding can happen.
+   */
+  format(): string {
+    const sign = this.kurus < 0 ? '-' : '';
+    const absolute = Math.abs(this.kurus);
+    // Insert a dot before every group of three digits counted from the right.
+    const lira = String(Math.floor(absolute / 100)).replace(/\B(?=(\d{3})+$)/g, '.');
+    const kurus = String(absolute % 100).padStart(2, '0');
+    return `${sign}₺${lira},${kurus}`;
   }
 
   /** JSON output is the integer kuruş value, the same as in the database. */

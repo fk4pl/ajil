@@ -147,10 +147,10 @@ describe('Payments (integration)', () => {
       const notifications = await prisma.notification.findMany({
         where: { userId: garageUserId, type: 'PAYMENT_RECORDED' },
       });
-      // One per payment so far: 10.00 TRY (previous test) and 5.00 TRY (this one).
+      // One per payment so far: ₺10,00 (previous test) and ₺5,00 (this one).
       expect(notifications.map((n) => n.message).sort()).toEqual([
-        'Your payment of 10.00 TRY was recorded.',
-        'Your payment of 5.00 TRY was recorded.',
+        'Your payment of ₺10,00 was recorded.',
+        'Your payment of ₺5,00 was recorded.',
       ]);
     });
 

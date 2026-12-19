@@ -1,16 +1,21 @@
 import { Controller, Get } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { Roles } from '../common/decorators/roles.decorator';
+import { ReportsService, type CreditAccountOverview, type Dashboard } from './reports.service';
 
-/**
- * Placeholder controller created in Phase 0. The module owner (Phase 5: dashboard and reports)
- * replaces the status endpoint with the real ones.
- */
+/** HTTP only. Supplier users only: these figures cover every workshop. */
 @Roles(Role.SUPPLIER_ADMIN, Role.SUPPLIER_STAFF)
 @Controller('reports')
 export class ReportsController {
-  @Get('status')
-  status(): { module: string; implemented: boolean } {
-    return { module: 'reports', implemented: false };
+  constructor(private readonly reports: ReportsService) {}
+
+  @Get('dashboard')
+  dashboard(): Promise<Dashboard> {
+    return this.reports.dashboard();
+  }
+
+  @Get('credit-accounts')
+  creditAccounts(): Promise<CreditAccountOverview[]> {
+    return this.reports.creditAccounts();
   }
 }

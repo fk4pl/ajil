@@ -81,9 +81,10 @@ npm run dev
 | `npm run db:migrate` | Apply migrations (and create new ones after editing `schema.prisma`) |
 | `npm run db:seed` | Load the demo data into an empty database |
 | `npm run db:reset` | Drop everything, re-apply migrations and re-seed (dates are recalculated) |
-| `npm test` | Unit tests, then integration tests |
+| `npm test` | API unit tests, integration tests, then web unit tests |
 | `npm run test:unit` | Unit tests only (no database needed) |
 | `npm run test:e2e` | Integration tests against `ajil_test` |
+| `npm run test:web` | Web unit tests (Node's built-in test runner, no database needed) |
 | `npm run test:report` | Run all tests with coverage and regenerate `docs/TEST_REPORT.md` |
 
 ## Demo users
