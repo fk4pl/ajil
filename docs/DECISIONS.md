@@ -248,3 +248,18 @@ All other libraries are the ones listed in the technology section of the project
 - **What:** `POST /api/credit/policies` (admin) adds version n+1. `nextPolicyVersion()` (`credit/domain/policy-version.ts`) refuses a start date in the past (`POLICY_RETROACTIVE`) or before the latest version (`POLICY_ORDER`); no endpoint updates or deletes a policy. `PATCH /api/credit/accounts/:workshopId/limit` (admin, with a reason) locks the credit account row, updates the limit and appends a `CreditLimitChange` row in one transaction. Limit changes use a new small `CreditLimitRepository` instead of growing `CreditAccountRepository`.
 - **Why:** Rule 6: changes are not retroactive. Every order snapshot names the policy version it used, so old versions must stay as they were. Invoices keep their stored due date, so neither change moves an existing due date (integration test). Taking the same row lock as an approval means an approval running at the same moment uses either the old or the new limit, never a mix. The separate repository keeps the credit check's interface small (Interface Segregation).
 - **Alternative:** Edit the policy row in place (past decisions could no longer be explained) or allow a past start date (would change which rules "applied" to decisions already made).
+
+### D-46: Money inputs accept the Turkish format the UI displays
+- **What:** `parseLiraToKurus()` (`apps/web/src/api/money.ts`) is the one parser for every money input (credit limit, payment, product price). It accepts "10.000", "10.000,50", "10000" and "10000,50": a dot before exactly three digits groups thousands and a comma separates kuruş. A dot before one or two digits ("125.50") is still read as the decimal point. Anything else (e.g. the English "10,000.50" or three decimals) is refused.
+- **Why:** The UI shows amounts as "₺10.000,00", so users type them the same way; "10.000" was being refused. Kuruş never have three digits, so a dot before three digits can only mean thousands and the rule has no ambiguous case. The product form had its own copy of the parser; it now uses the shared one.
+- **Alternative:** Accept only plain digits with a comma (simpler, but users copy the displayed format) or a masked input library (an extra dependency for one function).
+
+### D-47: Web unit tests use Node's built-in test runner
+- **What:** `apps/web/src/**/*.test.ts` files run with `node --test` (`npm run test:web`, also part of `npm test`). Node strips the TypeScript types itself; the test files are excluded from the web `tsconfig.json`.
+- **Why:** The web app had no tests and the only one needed now is for a pure function. Node 22+ ships a test runner, so no new library is needed. These results are not yet in `docs/TEST_REPORT.md`, which is generated from the API Jest output.
+- **Alternative:** Vitest (the usual choice with Vite, worth adding if component tests are written later) or running web files through the API Jest setup (mixes the two apps' configurations).
+
+### D-48: Notification amounts use `Money.format()`
+- **What:** `Money.format()` returns the Turkish display text such as "₺9.430,00", built from the integer digits. Reminder messages use it. A unit test checks that it matches `Intl.NumberFormat('tr-TR', { currency: 'TRY' })`, which the web UI uses.
+- **Why:** Notification messages are stored text and shown as is, so the server must format them the same way as the rest of the UI. `toString()` ("9430.00") stays for logs and audit data.
+- **Alternative:** Store the amount separately and format it in the browser (a schema change) or use `Intl` on the server (same output, but goes through a floating-point division).

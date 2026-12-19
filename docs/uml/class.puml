@@ -22,6 +22,7 @@ package "shared/domain" {
     + equals(other) / greaterThan(other) / lessThan(other): boolean
     + toKurus(): number
     + toString(): string
+    + format(): string
   }
   class DomainError {
     + code: string
