@@ -1,5 +1,7 @@
 @startuml use-case
 title Ajil – Use-case diagram
+' Checked against the controllers in Phase 6. User management is not implemented
+' (demo users come from the seed), so it is not shown.
 left to right direction
 skinparam packageStyle rectangle
 
@@ -34,7 +36,6 @@ rectangle Ajil {
 
   usecase "Change credit limit" as UC_Limit
   usecase "Add credit policy version" as UC_Policy
-  usecase "Manage users" as UC_Users
   usecase "Run reminder job manually" as UC_RunJob
 
   usecase "Create due-soon / overdue reminders" as UC_Remind
@@ -63,7 +64,6 @@ Staff --> UC_Products
 
 Admin --> UC_Limit
 Admin --> UC_Policy
-Admin --> UC_Users
 Admin --> UC_RunJob
 
 Scheduler --> UC_Remind

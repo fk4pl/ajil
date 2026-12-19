@@ -1,6 +1,6 @@
 @startuml class
 title Ajil – Class diagram (domain and pattern classes)
-' Domain and pattern classes of Phases 0-5.
+' Domain and pattern classes of Phases 0-6. Checked against apps/api/src in Phase 6.
 skinparam classAttributeIconSize 0
 hide empty members
 
@@ -9,6 +9,7 @@ package "shared/domain" {
     - kurus: number
     - Money(kurus)
     + {static} ZERO: Money
+    + {static} MAX_STORABLE_KURUS = 2147483647
     + {static} fromKurus(kurus): Money
     + {static} fromLira(lira, kurus): Money
     + {static} sum(amounts): Money
@@ -20,7 +21,10 @@ package "shared/domain" {
     + abs(): Money
     + isZero() / isPositive() / isNegative(): boolean
     + equals(other) / greaterThan(other) / lessThan(other): boolean
+    + greaterThanOrEqual(other) / lessThanOrEqual(other): boolean
+    + isStorable(): boolean
     + toKurus(): number
+    + toJSON(): number
     + toString(): string
     + format(): string
   }
@@ -96,9 +100,20 @@ package "Repository interfaces" {
     + findByEmail(email)
     + findById(id)
   }
-  interface ProductRepository
+  interface ProductRepository {
+    + search(filter)
+    + findById(id, tx?)
+    + findByIds(ids, tx?)
+    + findBySku(sku)
+    + create(data)
+    + update(id, changes)
+  }
   interface OrderRepository {
+    + findById(id, tx?)
+    + findMany(filter)
     + sumApprovedNotDelivered(workshopId, tx?)
+    + create(order, tx?)
+    + save(order, previousStatus, tx?)
   }
   interface CreditAccountRepository {
     + findByWorkshopId(workshopId, tx?)
@@ -116,6 +131,7 @@ package "Repository interfaces" {
     + findHistory(workshopId)
   }
   interface InvoiceRepository {
+    + findById(id, tx?)
     + findByWorkshop(workshopId, tx?)
     + findMany(filter)
     + findLatestNumber(tx?)
@@ -150,6 +166,7 @@ package "Repository interfaces" {
     + addCreditAllocations(returnId, allocations, tx?)
   }
   interface NotificationRepository {
+    + create(notification, tx?)
     + createForWorkshopUsers(notification, tx?)
     + findByUser(userId)
     + markRead(id, userId): boolean
@@ -172,6 +189,7 @@ package "auth" {
   class AuthService {
     + login(email, password)
     + me(userId)
+    - dummyHash(): Promise<string>
   }
   PasswordHasher <|.. BcryptPasswordHasher
   AuthService --> UserRepository : <<inject USER_REPOSITORY>>
@@ -193,6 +211,7 @@ package "ledger (Factory)" {
     + referenceType, referenceId
     + reversesEntryId
     + description, createdById
+    + createdAt?: Date
   }
   class Statement {
     + rows: StatementRow[]
@@ -202,6 +221,7 @@ package "ledger (Factory)" {
   }
   class LedgerService {
     + statement(user, workshopId?)
+    - workshopFor(user, requested?)
   }
   LedgerEntryFactory ..> LedgerEntryDraft : creates
   LedgerEntryFactory ..> DomainError : throws for amount <= 0
@@ -213,6 +233,8 @@ package "ledger (Factory)" {
 
 package "invoicing" {
   class Invoice <<read model>> {
+    + id: string
+    + dueDate: Date
     + amount: Money
     + paidAmount: Money
     + returnedAmount: Money <<return credit allocations>>
@@ -282,6 +304,7 @@ package "credit (Strategy)" {
     + lockAccount(workshopId, tx)
     + check(input, tx?): CreditCheckResult
     + preview(workshopId, approvedNotDelivered)
+    - buildContext(input, now, tx?): {context, policyVersion}
   }
   CreditRule <|.. AccountStatusRule
   CreditRule <|.. OverdueInvoiceRule
@@ -332,6 +355,9 @@ package "orders (State)" {
     + id, workshopId, lines
     + status: OrderStatus
     + totalAmount: Money
+    + decision: OrderDecision | null
+    + rejectionReason: string | null
+    + cancelledAt: Date | null
     + {static} place(input): Order
     + {static} restore(data): Order
     + approve(decision)
@@ -341,11 +367,17 @@ package "orders (State)" {
   }
   class OrderService {
     + place(user, dto)
+    + list(user, query)
+    + get(user, id)
+    + cancel(user, id)
+    + creditPreview(user)
+    + creditCheck(id)
     + approve(user, id)
     + reject(user, id, reason)
-    + cancel(user, id)
     + deliver(user, id, dto)
-    + creditPreview(user)
+    - decide(user, id, manualReason)
+    - recordDecision(user, order, manual, tx)
+    - publishDecision(user, order)
   }
   OrderState <|-- PendingApprovalState
   OrderState <|-- ApprovedState
@@ -375,7 +407,8 @@ package "payments (Strategy)" {
   }
   class FifoAllocationStrategy {
     + allocate(amount, openInvoices): AllocationPlan
-    - oldestFirst(invoices)
+    .. module function ..
+    oldestFirst(invoices)
   }
   class OpenInvoice <<interface>> {
     + invoiceId
@@ -427,7 +460,10 @@ package "returns (State)" {
   class IllegalReturnTransitionError
   class ProductReturn <<aggregate>> {
     + lines: ReturnLine[]
+    + status: ReturnStatus
     + totalAmount: Money
+    + decidedById, decidedAt, rejectionReason
+    + receivedById, receivedAt
     + {static} request(input): ProductReturn
     + {static} restore(data): ProductReturn
     + approve(by, at)
@@ -446,10 +482,13 @@ package "returns (State)" {
     + list(user, query)
     + get(user, id)
     + returnableLines(user, invoiceId)
+    - decide(user, id, change, action)
+    - loadInvoice(user, invoiceId)
   }
   class ReturnCreditService {
     + allocateReceived(ret, tx): AllocationPlan
     + applyToOpenInvoices(workshopId, actorId, tx)
+    - openInvoices(workshopId, tx)
   }
   ReturnState <|-- ReturnRequestedState
   ReturnState <|-- ReturnApprovedState
@@ -500,9 +539,12 @@ package "notifications (Observer)" {
   class InvoiceReminder <<interface>> {
     + type: INVOICE_DUE_SOON | INVOICE_OVERDUE
     + invoiceId: string
+    + invoiceNumber: string
+    + workshopId: string
     + openAmount: Money
     + date: string
     + dedupKey: string
+    + message: string
   }
   class ReminderService {
     + run(actorId, now): ReminderRunResult
