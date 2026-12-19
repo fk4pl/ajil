@@ -64,12 +64,10 @@ describe('Security and validation (integration)', () => {
       expect(response.headers['x-powered-by']).toBeUndefined();
     });
 
-    it('sets the login cookie as httpOnly and SameSite=Lax', async () => {
-      const response = await request(app.getHttpServer())
-        .post('/api/auth/login')
-        .send(USERS.kaya)
-        .expect(200);
-      const cookie = String(response.headers['set-cookie']);
+    it('sets the login cookie as httpOnly and SameSite=Lax', () => {
+      // The Set-Cookie header of the login in beforeAll: another login here would
+      // use up the 5-per-minute login limit that the validation tests below need.
+      const cookie = workshopCookie.join('; ');
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/SameSite=Lax/);
     });
