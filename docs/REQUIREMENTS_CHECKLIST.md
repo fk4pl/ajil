@@ -1,14 +1,14 @@
 # Requirements Checklist
 
-This list maps each instructor requirement to where it is met in the repository (Phase 6,
-branch `feature/quality`). Status values:
+This list maps each instructor requirement to where it is met in the repository (branch
+`feature/quality`). Status values:
 
 - **Met**: done and checkable in the repository.
 - **Partly met**: done in the repository, but part of it depends on the team.
 - **Open**: still to be done by the team (never filled in with made-up data).
 
 Test numbers are from `docs/TEST_REPORT.md`, generated on 2026-12-19 by `npm run test:report`:
-312 unit, 158 integration and 20 web unit tests, all passing.
+338 unit, 177 integration and 20 web unit tests, all passing.
 
 ## 1. Complete, working end-to-end system
 
@@ -16,9 +16,10 @@ Test numbers are from `docs/TEST_REPORT.md`, generated on 2026-12-19 by `npm run
 static prototype.
 
 - **Frontend:** React, Vite, TypeScript, React Router, TanStack Query and Tailwind in
-  `apps/web/src`. There are 7 workshop screens and 8 supplier screens (`apps/web/src/App.tsx`,
+  `apps/web/src`. There are 7 workshop screens, 9 supplier screens (including a workshop's statement) and an
+  admin-only Users screen (`apps/web/src/App.tsx`,
   `apps/web/src/pages/*`).
-- **Backend:** NestJS REST API in `apps/api/src`, with 10 business modules wired in
+- **Backend:** NestJS REST API in `apps/api/src`, with 11 business modules (the 10 of CLAUDE.md plus `users`) wired in
   `app.module.ts`.
 - **Database:** PostgreSQL 16 through Prisma.
   - Schema: `apps/api/prisma/schema.prisma`.
@@ -27,7 +28,7 @@ static prototype.
 - **Integration:**
   - The web app calls the API through `apps/web/src/api/client.ts`.
   - The Vite dev server forwards `/api` to the API.
-  - 158 integration tests call the real HTTP API against a real database (`apps/api/test/`).
+  - 177 integration tests call the real HTTP API against a real database (`apps/api/test/`).
 - **Running it:** README, "Installation" and "Running". `npm run build` builds both apps.
 
 ## 2. Object-oriented language, OOP, SOLID, modularity, separation of concerns
@@ -83,10 +84,13 @@ comment. DESIGN §3 explains where each one is used, why, and what the alternati
 ## 4. UML: use-case, class and sequence diagrams (at minimum)
 
 **Status: Met.** PlantUML sources and generated PNGs are in `docs/uml/`. All diagrams were checked
-against the code and regenerated in Phase 6.
+against the code and the PNGs regenerated.
 
 - **Use-case:** `use-case.puml`.
-- **Class** (domain and pattern classes): `class.puml`.
+- **Class:** `class.puml` is a small overview of the modules and their patterns; the details are
+  split by module and pattern: `class-shared`, `class-credit` (Strategy), `class-orders` (State),
+  `class-ledger-invoicing` (Factory), `class-payments` (Strategy), `class-returns` (State),
+  `class-observer` (Observer) and `class-reminders-reports`.
 - **Sequence:**
   - `sequence-order-approval.puml`
   - `sequence-delivery-invoice.puml`
@@ -99,14 +103,16 @@ against the code and regenerated in Phase 6.
 
 **Status: Met.**
 
-- **Unit tests:** 312 tests in `apps/api/src/**/*.spec.ts`. Domain classes and services use
+- **Unit tests:** 338 tests in `apps/api/src/**/*.spec.ts`. Domain classes and services use
   in-memory fakes.
-- **Integration tests:** 158 tests in `apps/api/test/*.e2e-spec.ts`, using Supertest against the
+- **Integration tests:** 177 tests in `apps/api/test/*.e2e-spec.ts`, using Supertest against the
   separate `ajil_test` database.
 - **Web unit tests:** 20 tests in `apps/web/src/**/*.test.ts`.
 - **Report:** `docs/TEST_REPORT.md` is generated from real output by `npm run test:report`. Its
-  coverage summary gives 93.1% of statements for the integration run and 73.5% for the unit run.
-- **CLAUDE.md minimum scenarios:** each one has a test.
+  coverage summary gives 93.3% of statements for the integration run and 73.6% for the unit run.
+- **CLAUDE.md minimum scenarios:** each one has a test. The "Required scenarios" table of
+  `TEST_REPORT.md` maps every scenario to its test IDs, with the expected result and the result of
+  the run (18 rows, all passed).
   - Approval within the limit, and an explained rejection above it (`orders.e2e-spec.ts`).
   - Two simultaneous approvals cannot jointly exceed the limit (`orders.e2e-spec.ts`).
   - A workshop with a seriously overdue invoice is rejected (`orders.e2e-spec.ts`).
@@ -122,12 +128,13 @@ against the code and regenerated in Phase 6.
     - a return on a paid invoice
   - UPDATE or DELETE on `LedgerEntry` fails in the database (`ledger-append-only.e2e-spec.ts`).
   - A limit change does not affect existing invoices (`credit.e2e-spec.ts`).
+  - An `ON_HOLD` workshop's order is rejected by `AccountStatusRule` (`credit.e2e-spec.ts`).
   - Invalid input returns 400 (`payments`, `orders`, `credit`, `security` specs).
   - 401 without a login and 403 for another workshop's data (every integration spec).
 
 ## 6. Basic security and data validation
 
-**Status: Met.** The Phase 6 review and its fixes are recorded in DECISIONS D-50 to D-53.
+**Status: Met.** The security review and its fixes are recorded in DECISIONS D-50 to D-54.
 
 - **Authentication:**
   - bcrypt password hashes.
@@ -162,7 +169,8 @@ against the code and regenerated in Phase 6.
 **Status: Partly met.**
 
 - Development happened on feature branches merged through pull requests, from PR #1
-  (`feature/setup`) to PR #6 (`feature/reminders`). Phase 6 is on `feature/quality`.
+  (`feature/setup`) to PR #6 (`feature/reminders`). The quality work is on `feature/quality`
+  and is not merged yet.
 - Commit messages follow Conventional Commits.
 - **Open:** every commit so far comes from one account (`fk4pl`). If other members contributed,
   their work must appear under their own Git identity or be described in `docs/CONTRIBUTIONS.md`
@@ -172,7 +180,7 @@ against the code and regenerated in Phase 6.
 
 | Deliverable | Where | Status |
 |-------------|-------|--------|
-| SRS | `docs/SRS.md`: purpose, scope, FR-01…FR-33, NFR-01…NFR-17, use cases | Met |
+| SRS | `docs/SRS.md`: purpose, scope, FR-01…FR-36, NFR-01…NFR-17, UC-01…UC-09 | Met |
 | Stakeholder findings | `docs/SRS.md` §3.2 | **Open**: `[TO BE COMPLETED BY TEAM]` with real interviews |
 | Design document | `docs/DESIGN.md`, `docs/DECISIONS.md`, `docs/uml/` | Met |
 | Source code | `apps/api`, `apps/web`; `npm run lint` and `npm run format:check` are clean | Met |
@@ -184,6 +192,7 @@ against the code and regenerated in Phase 6.
 
 ## Known gaps outside the instructor requirements
 
-- **User management:** CLAUDE.md gives the admin role "user management", but there is no
-  endpoint or screen for it. Users are created by the seed. It was removed from the use-case
-  diagram so the diagram matches the code.
+- None known in the code. User management (D-57), workshop status changes (D-56), per-account
+  payment terms (D-55) and the supplier's statement screen were added after the independent
+  review. Out of scope on purpose: editing or deleting users and password resets (D-57), and
+  reversing a recorded payment through the API (D-28, D-33).
