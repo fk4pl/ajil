@@ -55,6 +55,35 @@ describe('Security and validation (integration)', () => {
     });
   });
 
+  describe('security headers and error details', () => {
+    it('sends the helmet security headers and hides the framework name', async () => {
+      const response = await request(app.getHttpServer()).get('/api/auth/me');
+      expect(response.headers['x-content-type-options']).toBe('nosniff');
+      expect(response.headers['x-frame-options']).toBe('SAMEORIGIN');
+      expect(response.headers['content-security-policy']).toBeDefined();
+      expect(response.headers['x-powered-by']).toBeUndefined();
+    });
+
+    it('sets the login cookie as httpOnly and SameSite=Lax', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send(USERS.kaya)
+        .expect(200);
+      const cookie = String(response.headers['set-cookie']);
+      expect(cookie).toMatch(/HttpOnly/);
+      expect(cookie).toMatch(/SameSite=Lax/);
+    });
+
+    it('answers an unknown route with the standard error format only', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/does-not-exist')
+        .set('Cookie', staffCookie)
+        .expect(404);
+      expect(Object.keys(response.body)).toEqual(['error']);
+      expect(Object.keys(response.body.error).sort()).toEqual(['code', 'message']);
+    });
+  });
+
   describe('input validation', () => {
     it('returns 400 when a required field is missing', async () => {
       const response = await request(app.getHttpServer())
