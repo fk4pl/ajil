@@ -92,6 +92,17 @@ describe('Orders and credit approval (integration)', () => {
       expect(response.body.error.code).toBe('VALIDATION_ERROR');
     });
 
+    it('returns 422 for an order total too large to store, instead of a database error', async () => {
+      const priciest = [...products].sort((a, b) => b.unitPrice - a.unitPrice)[0];
+      expect(priciest.unitPrice * 10_000).toBeGreaterThan(2_147_483_647); // the int column limit
+      const response = await api()
+        .post('/api/orders')
+        .set('Cookie', cookies.kaya)
+        .send({ lines: [{ productId: priciest.id, quantity: 10_000 }] })
+        .expect(422);
+      expect(response.body.error.code).toBe('ORDER_TOO_LARGE');
+    });
+
     it('returns 422 for a discontinued product', async () => {
       const inactive = await prisma.product.findFirstOrThrow({ where: { active: false } });
       const response = await api()
