@@ -21,6 +21,14 @@ export interface Statement {
 }
 
 export const ledgerApi = {
-  /** Workshop users always get their own statement. */
-  statement: () => api.get<Statement>('/ledger/statement'),
+  /**
+   * Workshop users always get their own statement (no id needed); supplier
+   * users pass the workshop they want to see.
+   */
+  statement: (workshopId?: string) =>
+    api.get<Statement>(
+      workshopId
+        ? `/ledger/statement?workshopId=${encodeURIComponent(workshopId)}`
+        : '/ledger/statement',
+    ),
 };
