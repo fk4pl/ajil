@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { formatMoney, kurusToLiraText, parseLiraToKurus } from '../../api/money';
 import { useAuth } from '../../auth/AuthContext';
 import { CreditAccountTable } from '../reports/CreditAccountTable';
@@ -30,12 +31,20 @@ export function WorkshopsPage() {
         <CreditAccountTable
           accounts={accounts.data}
           actions={(a) => (
-            <button
-              onClick={() => setSelected(a)}
-              className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
-            >
-              {isAdmin ? 'Change terms / history' : 'Terms history'}
-            </button>
+            <div className="flex gap-1">
+              <button
+                onClick={() => setSelected(a)}
+                className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
+              >
+                {isAdmin ? 'Change terms / history' : 'Terms history'}
+              </button>
+              <Link
+                to={`/supplier/workshops/${a.workshopId}/statement`}
+                className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
+              >
+                Statement
+              </Link>
+            </div>
           )}
         />
       )}

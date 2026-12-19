@@ -11,7 +11,7 @@ import { CreditPolicyPage } from './pages/credit/CreditPolicyPage';
 import { WorkshopsPage } from './pages/credit/WorkshopsPage';
 import { DeliveriesPage } from './pages/invoicing/DeliveriesPage';
 import { MyInvoicesPage } from './pages/invoicing/MyInvoicesPage';
-import { StatementPage } from './pages/ledger/StatementPage';
+import { StatementPage, SupplierStatementPage } from './pages/ledger/StatementPage';
 import { NotificationsPage } from './pages/notifications/NotificationsPage';
 import { CartPage } from './pages/orders/CartPage';
 import { MyOrdersPage } from './pages/orders/MyOrdersPage';
@@ -60,6 +60,7 @@ export function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="orders" element={<PendingOrdersPage />} />
           <Route path="workshops" element={<WorkshopsPage />} />
+          <Route path="workshops/:workshopId/statement" element={<SupplierStatementPage />} />
           <Route path="deliveries" element={<DeliveriesPage />} />
           <Route path="payments" element={<PaymentsPage />} />
           <Route path="returns" element={<ReturnsManagementPage />} />
