@@ -14,6 +14,7 @@
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { REQUIRED_SCENARIOS, type TestRef } from './required-scenarios';
 
 const API_DIR = path.join(__dirname, '..');
 const WEB_DIR = path.join(API_DIR, '..', 'web');
@@ -162,6 +163,71 @@ function statusText(status: JestAssertion['status']): string {
   return 'Skipped';
 }
 
+/** The report ID of every test that ran, so other tables can refer to it. */
+interface IndexedTest {
+  id: string;
+  file: string; // path relative to the repository root
+  title: string;
+  status: JestAssertion['status'];
+}
+
+function sortedFiles(run: SuiteRun): JestFileResult[] {
+  return [...(run.results?.testResults ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Numbers the tests exactly like caseTable(), so both tables show the same IDs. */
+function indexTests(runs: SuiteRun[]): IndexedTest[] {
+  const index: IndexedTest[] = [];
+  for (const run of runs) {
+    let counter = 0;
+    for (const file of sortedFiles(run)) {
+      for (const test of file.assertionResults) {
+        counter += 1;
+        index.push({
+          id: `${run.idPrefix}-${String(counter).padStart(3, '0')}`,
+          file: path.relative(path.join(API_DIR, '..', '..'), file.name),
+          title: test.title,
+          status: test.status,
+        });
+      }
+    }
+  }
+  return index;
+}
+
+function findTest(index: IndexedTest[], ref: TestRef): IndexedTest | undefined {
+  return index.find((t) => t.file.endsWith(ref.file) && t.title === ref.title);
+}
+
+/** CLAUDE.md's required scenarios with the IDs and results of the tests that cover them. */
+function scenarioTable(runs: SuiteRun[]): string[] {
+  const index = indexTests(runs);
+  const lines = [
+    '## Required scenarios',
+    '',
+    'Each minimum scenario from the project brief, the tests that cover it (IDs from the tables',
+    'below) and the expected result taken from their assertions. The actual result is "Passed"',
+    'only if every listed test ran and passed in this run.',
+    '',
+    '| # | Scenario | Tests | Expected result | Actual result |',
+    '|---|----------|-------|-----------------|---------------|',
+  ];
+  REQUIRED_SCENARIOS.forEach((scenario, i) => {
+    const found = scenario.tests.map((ref) => findTest(index, ref));
+    const ids = found.map((t, j) => t?.id ?? `_missing: ${scenario.tests[j].title}_`).join(', ');
+    let actual: string;
+    if (found.some((t) => !t)) actual = '**No matching test**';
+    else if (found.every((t) => t!.status === 'passed')) actual = 'Passed';
+    else if (found.some((t) => t!.status === 'failed')) actual = '**Failed**';
+    else actual = 'Skipped';
+    lines.push(
+      `| ${i + 1} | ${escapeCell(scenario.scenario)} | ${escapeCell(ids)} | ${escapeCell(scenario.expected)} | ${actual} |`,
+    );
+  });
+  lines.push('');
+  return lines;
+}
+
 function caseTable(run: SuiteRun): string[] {
   if (!run.results) {
     return [
@@ -174,8 +240,7 @@ function caseTable(run: SuiteRun): string[] {
     '|----|-----------|-------------|------|-----------------|---------------|',
   ];
   let counter = 0;
-  const files = [...run.results.testResults].sort((a, b) => a.name.localeCompare(b.name));
-  for (const file of files) {
+  for (const file of sortedFiles(run)) {
     const relative = path.relative(run.baseDir, file.name);
     for (const test of file.assertionResults) {
       counter += 1;
@@ -231,7 +296,8 @@ function buildReport(runs: SuiteRun[]): string {
     "  parsing and formatting, the API client's error handling), run with Node's built-in",
     '  test runner (DECISIONS D-47). Their coverage counts only the files these tests load.',
     '- Every feature is tested with normal and error scenarios (invalid input, missing',
-    '  authentication, wrong role, business rule violations).',
+    '  authentication, wrong role, business rule violations). The required scenarios table',
+    '  maps the minimum scenarios of the project brief to the test IDs.',
     '',
     '## Summary',
     '',
@@ -258,6 +324,7 @@ function buildReport(runs: SuiteRun[]): string {
     );
   }
   lines.push('');
+  lines.push(...scenarioTable(runs));
 
   for (const run of runs) {
     lines.push(`## Test cases: ${run.label.toLowerCase()}`, '');
