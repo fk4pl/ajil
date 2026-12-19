@@ -71,7 +71,6 @@ export function App() {
   );
 }
 
-
 /** Renders the child routes only for the given roles. */
 function RoleOutlet({ roles }: { roles: Role[] }) {
   return (

@@ -5,10 +5,7 @@ import { TRANSACTION_RUNNER } from '../shared/persistence/transaction-runner';
 
 @Global()
 @Module({
-  providers: [
-    PrismaService,
-    { provide: TRANSACTION_RUNNER, useClass: PrismaTransactionRunner },
-  ],
+  providers: [PrismaService, { provide: TRANSACTION_RUNNER, useClass: PrismaTransactionRunner }],
   exports: [PrismaService, TRANSACTION_RUNNER],
 })
 export class PrismaModule {}
