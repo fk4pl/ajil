@@ -55,7 +55,7 @@ export function reminderFor(
       data,
       open,
       today,
-      `Invoice ${data.number} is ${late} (due ${dueDay}). Open amount: ${lira(open)}.`,
+      `Invoice ${data.number} is ${late} (due ${dueDay}). Open amount: ${open.format()}.`,
     );
   }
 
@@ -66,7 +66,7 @@ export function reminderFor(
     data,
     open,
     today,
-    `Invoice ${data.number} is due ${whenDue(daysLeft)} (${dueDay}). Open amount: ${lira(open)}.`,
+    `Invoice ${data.number} is due ${whenDue(daysLeft)} (${dueDay}). Open amount: ${open.format()}.`,
   );
 }
 
@@ -93,8 +93,4 @@ function whenDue(daysLeft: number): string {
   if (daysLeft <= 0) return 'today';
   if (daysLeft === 1) return 'tomorrow';
   return `in ${daysLeft} days`;
-}
-
-function lira(amount: Money): string {
-  return `${amount.toString()} TRY`;
 }
