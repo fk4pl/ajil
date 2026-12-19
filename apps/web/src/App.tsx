@@ -20,9 +20,11 @@ import { PaymentsPage } from './pages/payments/PaymentsPage';
 import { DashboardPage } from './pages/reports/DashboardPage';
 import { MyReturnsPage } from './pages/returns/MyReturnsPage';
 import { ReturnsManagementPage } from './pages/returns/ReturnsManagementPage';
+import { UsersPage } from './pages/users/UsersPage';
 
 const WORKSHOP: Role[] = ['WORKSHOP'];
 const SUPPLIER: Role[] = ['SUPPLIER_ADMIN', 'SUPPLIER_STAFF'];
+const ADMIN: Role[] = ['SUPPLIER_ADMIN'];
 
 function HomeRedirect() {
   const { user, isLoading } = useAuth();
@@ -63,6 +65,9 @@ export function App() {
           <Route path="returns" element={<ReturnsManagementPage />} />
           <Route path="credit-policy" element={<CreditPolicyPage />} />
           <Route path="products" element={<ProductsPage />} />
+          <Route element={<RoleOutlet roles={ADMIN} />}>
+            <Route path="users" element={<UsersPage />} />
+          </Route>
         </Route>
       </Route>
 

@@ -15,6 +15,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ReportsModule } from './reports/reports.module';
 import { ReturnsModule } from './returns/returns.module';
+import { UsersModule } from './users/users.module';
 import { AuditModule } from './shared/audit/audit.module';
 
 @Module({
@@ -38,6 +39,7 @@ import { AuditModule } from './shared/audit/audit.module';
     ReturnsModule,
     NotificationsModule,
     ReportsModule,
+    UsersModule,
   ],
 })
 export class AppModule {}
