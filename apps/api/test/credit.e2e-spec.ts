@@ -192,13 +192,43 @@ describe('Credit policy and limits (integration)', () => {
       expect(decision.body.creditCheckSnapshot.limit).toBe(1);
     });
 
-    it('rejects a change to the same limit', async () => {
+    it('rejects a change that keeps both the limit and the payment term', async () => {
       const response = await api()
         .patch(`/api/credit/accounts/${workshopId}/limit`)
         .set('Cookie', cookies.admin)
         .send({ newLimit: 1, reason: 'Same again' })
         .expect(422);
-      expect(response.body.error.code).toBe('LIMIT_UNCHANGED');
+      expect(response.body.error.code).toBe('TERMS_UNCHANGED');
+    });
+
+    it('changes the payment term with a reason and keeps the old and new term in the history', async () => {
+      await api()
+        .patch(`/api/credit/accounts/${workshopId}/limit`)
+        .set('Cookie', cookies.admin)
+        .send({ newLimit: 1, paymentTermDays: 60, reason: 'Longer term agreed' })
+        .expect(200);
+
+      const account = await prisma.creditAccount.findUniqueOrThrow({ where: { workshopId } });
+      expect(account.paymentTermDays).toBe(60);
+      const history = await api()
+        .get(`/api/credit/accounts/${workshopId}/limit-history`)
+        .set('Cookie', cookies.staff)
+        .expect(200);
+      expect(history.body[0]).toMatchObject({
+        oldLimit: 1,
+        newLimit: 1,
+        oldPaymentTermDays: 30,
+        newPaymentTermDays: 60,
+        reason: 'Longer term agreed',
+      });
+    });
+
+    it('returns 400 for a payment term outside 0–365 days', async () => {
+      await api()
+        .patch(`/api/credit/accounts/${workshopId}/limit`)
+        .set('Cookie', cookies.admin)
+        .send({ newLimit: 1, paymentTermDays: 400, reason: 'Too long' })
+        .expect(400);
     });
 
     it('returns 400 for a negative limit or a missing reason', async () => {

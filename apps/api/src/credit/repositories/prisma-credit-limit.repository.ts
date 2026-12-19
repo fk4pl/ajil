@@ -18,7 +18,7 @@ export class PrismaCreditLimitRepository implements CreditLimitRepository {
   ): Promise<CreditLimitChange> {
     await tx.creditAccount.update({
       where: { workshopId: change.workshopId },
-      data: { creditLimit: change.newLimit },
+      data: { creditLimit: change.newLimit, paymentTermDays: change.newPaymentTermDays },
     });
     return tx.creditLimitChange.create({ data: change });
   }

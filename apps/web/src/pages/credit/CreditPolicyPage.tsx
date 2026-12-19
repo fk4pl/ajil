@@ -23,7 +23,7 @@ export function CreditPolicyPage() {
             <tr>
               <th className="p-2">Version</th>
               <th className="p-2">Effective from</th>
-              <th className="p-2 text-right">Payment term (days)</th>
+              <th className="p-2 text-right">Default term for new accounts (days)</th>
               <th className="p-2 text-right">Max overdue before hold (days)</th>
               <th className="p-2 text-right">Due-soon reminder (days)</th>
               <th className="p-2">Created by</th>
@@ -71,7 +71,11 @@ type Values = {
 };
 
 const FIELDS: { key: keyof Values; label: string; max: number }[] = [
-  { key: 'defaultPaymentTermDays', label: 'Payment term (days)', max: 365 },
+  {
+    key: 'defaultPaymentTermDays',
+    label: 'Default payment term for new accounts (days)',
+    max: 365,
+  },
   { key: 'maxOverdueDaysBeforeHold', label: 'Max overdue before hold (days)', max: 365 },
   { key: 'dueSoonReminderDays', label: 'Due-soon reminder (days)', max: 60 },
 ];
