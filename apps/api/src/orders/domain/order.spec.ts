@@ -85,6 +85,17 @@ describe('Order', () => {
         }),
       ).toThrow(/more than once/);
     });
+
+    it('rejects an order whose total does not fit in a database money column', () => {
+      const expensive: OrderableProduct = { ...brakePads, unitPrice: 1_000_000_000 };
+      expect(() =>
+        Order.place({
+          workshopId: 'w1',
+          createdById: 'u1',
+          items: [{ product: expensive, quantity: 3 }],
+        }),
+      ).toThrow(/too large/);
+    });
   });
 
   describe('transitions', () => {
