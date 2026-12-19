@@ -1,0 +1,102 @@
+@startuml class-orders
+title Ajil – Class diagram: order lifecycle (State)
+' Part of the class diagrams; see class.puml for the overview. Checked against apps/api/src.
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "other modules" #F5F5F5 {
+  class Money
+  class DomainError
+  class CreditApprovalService
+  class TransactionRunner
+  class InvoicingService
+  class PaymentService
+  class ReturnCreditService
+  class OrderApprovedEvent
+  class OrderRejectedEvent
+  class InvoiceIssuedEvent
+}
+
+package "orders (State)" {
+  interface OrderRepository {
+    + findById(id, tx?)
+    + findMany(filter)
+    + sumApprovedNotDelivered(workshopId, tx?)
+    + create(order, tx?)
+    + save(order, previousStatus, tx?)
+  }
+  interface ProductRepository {
+    + search(filter)
+    + findById(id, tx?)
+    + findByIds(ids, tx?)
+    + findBySku(sku)
+    + create(data)
+    + update(id, changes)
+  }
+  abstract class OrderState <<state>> {
+    + {abstract} status: OrderStatus
+    + approve(): OrderState
+    + reject(): OrderState
+    + cancel(): OrderState
+    + deliver(): OrderState
+    + isFinal(): boolean
+  }
+  class PendingApprovalState
+  class ApprovedState
+  class DeliveredState
+  class RejectedState
+  class CancelledState
+  class IllegalOrderTransitionError
+  class Order <<aggregate>> {
+    - state: OrderState
+    + id, workshopId, lines
+    + status: OrderStatus
+    + totalAmount: Money
+    + decision: OrderDecision | null
+    + rejectionReason: string | null
+    + cancelledAt: Date | null
+    + {static} place(input): Order
+    + {static} restore(data): Order
+    + approve(decision)
+    + reject(reason, decision)
+    + cancel(at)
+    + markDelivered(at, now)
+  }
+  class OrderService {
+    + place(user, dto)
+    + list(user, query)
+    + get(user, id)
+    + cancel(user, id)
+    + creditPreview(user)
+    + creditCheck(id)
+    + approve(user, id)
+    + reject(user, id, reason)
+    + deliver(user, id, dto)
+    - decide(user, id, manualReason)
+    - recordDecision(user, order, manual, tx)
+    - publishDecision(user, order)
+  }
+  OrderState <|-- PendingApprovalState
+  OrderState <|-- ApprovedState
+  OrderState <|-- DeliveredState
+  OrderState <|-- RejectedState
+  OrderState <|-- CancelledState
+  OrderState ..> IllegalOrderTransitionError : throws
+  IllegalOrderTransitionError --|> DomainError
+  Order *--> "1" OrderState : current state
+  Order ..> Money
+  OrderService ..> Order
+  OrderService --> OrderRepository : <<inject ORDER_REPOSITORY>>
+  OrderService --> ProductRepository : <<inject PRODUCT_REPOSITORY>>
+  OrderService --> CreditApprovalService
+  OrderService --> TransactionRunner
+  OrderService ..> OrderApprovedEvent : publishes
+  OrderService ..> OrderRejectedEvent : publishes
+  OrderService --> InvoicingService : deliver() calls\nissueForDelivery()
+  OrderService ..> InvoiceIssuedEvent : publishes
+  OrderService --> PaymentService : deliver() calls\napplyAdvances(tx)
+  OrderService --> ReturnCreditService : deliver() calls\napplyToOpenInvoices(tx)
+}
+
+@enduml

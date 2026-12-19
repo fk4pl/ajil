@@ -1,0 +1,77 @@
+@startuml class-reminders-reports
+title Ajil – Class diagram: reminders and the dashboard
+' Part of the class diagrams; see class.puml for the overview. Checked against apps/api/src.
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "other modules" #F5F5F5 {
+  class Invoice
+  class BusinessCalendar
+  class InvoiceRepository
+  class CreditPolicyRepository
+  class NotificationRepository
+  class CreditAccountRepository
+  class LedgerEntryRepository
+  class OrderRepository
+}
+
+package "notifications" {
+  class InvoiceReminderFns <<functions>> {
+    + reminderFor(invoice, now, dueSoonDays): InvoiceReminder | null
+    .. days counted in Europe/Istanbul ..
+  }
+  class InvoiceReminder <<interface>> {
+    + type: INVOICE_DUE_SOON | INVOICE_OVERDUE
+    + invoiceId: string
+    + invoiceNumber: string
+    + workshopId: string
+    + openAmount: Money
+    + date: string
+    + dedupKey: string
+    + message: string
+  }
+  class ReminderService {
+    + run(actorId, now): ReminderRunResult
+  }
+  class ReminderJob {
+    + runDaily() <<Cron 0 8 * * *, Europe/Istanbul>>
+  }
+  class NotificationService {
+    + list(user)
+    + markRead(user, id)
+  }
+  ReminderJob --> ReminderService
+  ReminderService ..> InvoiceReminderFns
+  InvoiceReminderFns ..> Invoice : status, openAmount
+  ReminderService ..> BusinessCalendar : Istanbul "today"
+  InvoiceReminderFns ..> InvoiceReminder : creates
+  ReminderService --> InvoiceRepository
+  ReminderService --> CreditPolicyRepository : dueSoonReminderDays
+  ReminderService --> NotificationRepository
+  NotificationService --> NotificationRepository
+}
+
+package "reports" {
+  class CreditUsageFns <<functions>> {
+    + NEAR_LIMIT_USAGE_PERCENT = 80
+    + creditUsage(limit, ledgerBalance, approvedNotDelivered)
+  }
+  class ReceivablesFns <<functions>> {
+    + overdueSummary(invoices, now)
+    + balanceTotals(balances)
+  }
+  class ReportsService {
+    + creditAccounts()
+    + dashboard(now)
+  }
+  ReportsService ..> CreditUsageFns
+  ReportsService ..> ReceivablesFns
+  ReceivablesFns ..> Invoice : status, openAmount
+  ReportsService --> CreditAccountRepository
+  ReportsService --> LedgerEntryRepository
+  ReportsService --> OrderRepository
+  ReportsService --> InvoiceRepository
+}
+
+@enduml

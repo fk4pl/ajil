@@ -1,0 +1,107 @@
+@startuml class-shared
+title Ajil – Class diagram: shared kernel, auth and users
+' Part of the class diagrams; see class.puml for the overview. Checked against apps/api/src.
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "other modules" #F5F5F5 {
+  class CreditPolicyRepository
+}
+
+package "shared/domain" {
+  class Money <<value object>> {
+    - kurus: number
+    - Money(kurus)
+    + {static} ZERO: Money
+    + {static} MAX_STORABLE_KURUS = 2147483647
+    + {static} fromKurus(kurus): Money
+    + {static} fromLira(lira, kurus): Money
+    + {static} sum(amounts): Money
+    + {static} min(a, b): Money
+    + add(other): Money
+    + subtract(other): Money
+    + multiply(quantity): Money
+    + negate(): Money
+    + abs(): Money
+    + isZero() / isPositive() / isNegative(): boolean
+    + equals(other) / greaterThan(other) / lessThan(other): boolean
+    + greaterThanOrEqual(other) / lessThanOrEqual(other): boolean
+    + isStorable(): boolean
+    + toKurus(): number
+    + toJSON(): number
+    + toString(): string
+    + format(): string
+  }
+  class DomainError {
+    + code: string
+    + statusCode: number
+  }
+  DomainError --|> Error
+  Money ..> DomainError : throws
+  class BusinessCalendar <<functions>> {
+    + BUSINESS_TIME_ZONE = "Europe/Istanbul"
+    + businessDate(at): string
+    + daysBetween(from, to): number
+  }
+}
+
+package "shared/persistence" {
+  interface TransactionRunner {
+    + run<T>(work: (tx) => Promise<T>): Promise<T>
+  }
+  class PrismaTransactionRunner
+  TransactionRunner <|.. PrismaTransactionRunner
+  interface AuditLogRepository {
+    + record(entry, tx?)
+  }
+  class PrismaAuditLogRepository
+  AuditLogRepository <|.. PrismaAuditLogRepository
+}
+
+package "auth" {
+  interface UserRepository {
+    + findByEmail(email)
+    + findById(id)
+  }
+  class PrismaUserRepository
+  UserRepository <|.. PrismaUserRepository
+  interface PasswordHasher {
+    + hash(plain)
+    + verify(plain, hash)
+  }
+  class BcryptPasswordHasher
+  class AuthService {
+    + login(email, password)
+    + me(userId)
+    - dummyHash(): Promise<string>
+  }
+  PasswordHasher <|.. BcryptPasswordHasher
+  AuthService --> UserRepository : <<inject USER_REPOSITORY>>
+  AuthService --> PasswordHasher : <<inject PASSWORD_HASHER>>
+}
+
+package "users" {
+  interface UserAdminRepository {
+    + findAll(): UserSummary[]
+    + emailExists(email, tx?)
+    + taxNumberExists(taxNumber, tx?)
+    + createWorkshopAccount(workshop, tx)
+    + createUser(user, tx?)
+  }
+  class PrismaUserAdminRepository
+  class UserManagementService {
+    + list()
+    + createStaff(admin, dto)
+    + createWorkshop(admin, dto, now): CreatedWorkshopView
+  }
+  UserAdminRepository <|.. PrismaUserAdminRepository
+  UserManagementService --> UserAdminRepository : <<inject USER_ADMIN_REPOSITORY>>
+  UserManagementService --> PasswordHasher : <<inject PASSWORD_HASHER>>
+  UserManagementService --> CreditPolicyRepository : defaultPaymentTermDays
+  UserManagementService --> TransactionRunner : one transaction
+  UserManagementService --> AuditLogRepository
+  UserManagementService ..> DomainError : EMAIL_TAKEN / TAX_NUMBER_TAKEN (409)
+}
+
+@enduml

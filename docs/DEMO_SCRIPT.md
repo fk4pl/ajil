@@ -16,7 +16,7 @@ what to show and which design pattern or rule to explain. Times are a guide; the
    - Window B: supplier users (`staff@ajil.local`, then `admin@ajil.local`)
 4. Passwords: `Workshop123!`, `Staff123!`, `Admin123!` (see the README). Login allows 5 attempts
    a minute, so avoid typos.
-5. Keep `docs/uml/class-overview.png` and `docs/uml/sequence-order-approval.png` open in a tab, in
+5. Keep `docs/uml/class.png` (overview) and `docs/uml/sequence-order-approval.png` open in a tab, in
    case the instructor asks to see the design behind a step.
 
 The seed state you will rely on:

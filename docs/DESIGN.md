@@ -111,6 +111,22 @@ Key rules enforced by the schema:
 | State | `apps/api/src/orders/domain/` (order lifecycle); `apps/api/src/returns/domain/` (return lifecycle) | One class per status; illegal transitions throw 409 |
 | Factory | `apps/api/src/ledger/domain/ledger-entry-factory.ts` | Every ledger entry type with the right sign and reference |
 
+**Class diagrams** (`docs/uml/`, one per module or pattern so each fits on a page):
+
+| Diagram | Shows |
+|---------|-------|
+| `class.puml` | Overview: the main class of each module, the pattern it uses and the dependencies between modules |
+| `class-shared.puml` | `Money`, `DomainError`, business calendar, `TransactionRunner`, audit log, auth and user management |
+| `class-credit.puml` | Strategy: `CreditRule` and the three rules, `CreditApprovalService`; policy versions, terms and workshop status |
+| `class-orders.puml` | State: `Order`, `OrderState` and its five subclasses, `OrderService` |
+| `class-ledger-invoicing.puml` | Factory: `LedgerEntryFactory` and `LedgerEntryDraft`; `Invoice` read model, invoicing and statement |
+| `class-payments.puml` | Strategy: `PaymentAllocationStrategy`, `FifoAllocationStrategy`, `PaymentService` |
+| `class-returns.puml` | State: `ProductReturn`, `ReturnState` and its subclasses; return credit |
+| `class-observer.puml` | Observer: the domain events and `DomainEventNotificationListener` |
+| `class-reminders-reports.puml` | Reminder job and service, dashboard calculations |
+
+Classes from other modules appear in a grey "other modules" box with their name only.
+
 ### 3.1 Repository
 
 - **Where:** Each module's `repositories/` folder, e.g. `apps/api/src/orders/repositories/order.repository.ts`

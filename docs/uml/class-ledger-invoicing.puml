@@ -1,0 +1,105 @@
+@startuml class-ledger-invoicing
+title Ajil – Class diagram: ledger entries (Factory) and invoices
+' Part of the class diagrams; see class.puml for the overview. Checked against apps/api/src.
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "other modules" #F5F5F5 {
+  class Money
+  class DomainError
+  class InvoiceIssuedEvent
+}
+
+package "ledger (Factory)" {
+  interface LedgerEntryRepository {
+    + append(draft: LedgerEntryDraft, tx?)
+    + balanceOf(workshopId, tx?)
+    + findByWorkshop(workshopId)
+  }
+  class LedgerEntryFactory <<factory>> {
+    + invoice(input): LedgerEntryDraft
+    + payment(input): LedgerEntryDraft
+    + returnCredit(input): LedgerEntryDraft
+    + reversal(original, input): LedgerEntryDraft
+    - build(input, type, referenceType, sign)
+  }
+  class LedgerEntryDraft <<product>> {
+    + workshopId
+    + type: LedgerEntryType
+    + amount: Money  (debit +, credit −)
+    + referenceType, referenceId
+    + reversesEntryId
+    + description, createdById
+    + createdAt?: Date
+  }
+  class Statement {
+    + rows: StatementRow[]
+    + totalDebit: Money
+    + totalCredit: Money
+    + closingBalance: Money
+  }
+  class LedgerService {
+    + statement(user, workshopId?)
+    - workshopFor(user, requested?)
+  }
+  LedgerEntryFactory ..> LedgerEntryDraft : creates
+  LedgerEntryFactory ..> DomainError : throws for amount <= 0
+  LedgerEntryDraft ..> Money
+  LedgerEntryRepository ..> LedgerEntryDraft : append
+  LedgerService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
+  LedgerService ..> Statement : creates
+}
+
+package "invoicing" {
+  interface InvoiceRepository {
+    + findById(id, tx?)
+    + findByWorkshop(workshopId, tx?)
+    + findMany(filter)
+    + findLatestNumber(tx?)
+    + create(invoice, tx?)
+  }
+  interface DeliveryRepository {
+    + create(delivery, tx?)
+  }
+  class Invoice <<read model>> {
+    + id: string
+    + dueDate: Date
+    + amount: Money
+    + paidAmount: Money
+    + returnedAmount: Money <<return credit allocations>>
+    + openAmount: Money
+    + {static} from(data): Invoice
+    + {static} dueDateFor(issueDate, termDays): Date
+    + status(now): InvoiceStatus
+    + isOverdue(now): boolean
+    + overdueDays(now): number
+  }
+  enum InvoiceStatus {
+    OPEN
+    PARTIALLY_PAID
+    PAID
+    OVERDUE
+  }
+  class DeliveredOrder <<interface>> {
+    + orderId, workshopId, lines
+    + deliveredAt, deliveredById, note
+    + paymentTermDays
+  }
+  class InvoicingService {
+    + issueForDelivery(order: DeliveredOrder, tx): InvoiceIssuedEvent
+    + list(user, query)
+    + get(user, id)
+  }
+  Invoice ..> InvoiceStatus
+  Invoice ..> Money
+  InvoicingService ..> DeliveredOrder
+  InvoicingService ..> Invoice
+  InvoicingService --> InvoiceRepository : <<inject INVOICE_REPOSITORY>>
+  InvoicingService --> DeliveryRepository : <<inject DELIVERY_REPOSITORY>>
+  InvoicingService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
+  InvoicingService --> LedgerEntryFactory : uses
+  InvoicingService ..> InvoiceIssuedEvent : creates
+}
+
+@enduml

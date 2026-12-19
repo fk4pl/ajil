@@ -1,0 +1,105 @@
+@startuml class-credit
+title Ajil – Class diagram: credit check (Strategy), policy versions, terms and status
+' Part of the class diagrams; see class.puml for the overview. Checked against apps/api/src.
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "other modules" #F5F5F5 {
+  class LedgerEntryRepository
+  class InvoiceRepository
+  class Invoice
+  class AuditLogRepository
+  class TransactionRunner
+}
+
+package "credit (Strategy)" {
+  interface CreditAccountRepository {
+    + findByWorkshopId(workshopId, tx?)
+    + lockByWorkshopId(workshopId, tx)
+    + findAll()
+  }
+  interface CreditPolicyRepository {
+    + findActive(at, tx?)
+    + findAll()
+    + findLatest(tx?)
+    + create(policy, tx?)
+  }
+  interface CreditLimitRepository {
+    + changeLimit(change, tx)
+    + findHistory(workshopId)
+  }
+  interface CreditRule <<strategy>> {
+    + name: string
+    + evaluate(context: CreditCheckContext): RuleResult
+  }
+  class CreditCheckContext <<interface>> {
+    + workshopStatus
+    + creditLimit: Money
+    + exposure: Money
+    + orderTotal: Money
+    + oldestOverdueDays: number
+    + maxOverdueDaysBeforeHold: number
+  }
+  class RuleResult <<interface>> {
+    + rule: string
+    + passed: boolean
+    + message: string
+  }
+  class AccountStatusRule
+  class OverdueInvoiceRule
+  class CreditLimitRule
+  class CreditCheckResult {
+    + approved: boolean
+    + rejectionReason: string | null
+    + policyVersion: number
+    + toSnapshot(): CreditCheckSnapshot
+  }
+  class CreditApprovalService {
+    - rules: CreditRule[]
+    + lockAccount(workshopId, tx)
+    + check(input, tx?): CreditCheckResult
+    + preview(workshopId, approvedNotDelivered)
+    - buildContext(input, now, tx?): {context, policyVersion}
+  }
+  CreditRule <|.. AccountStatusRule
+  CreditRule <|.. OverdueInvoiceRule
+  CreditRule <|.. CreditLimitRule
+  CreditRule ..> CreditCheckContext
+  CreditRule ..> RuleResult
+  CreditApprovalService o--> "1..*" CreditRule : <<inject CREDIT_RULES>>
+  CreditApprovalService ..> CreditCheckResult : creates
+  CreditApprovalService --> CreditAccountRepository
+  CreditApprovalService --> CreditPolicyRepository
+  CreditApprovalService --> LedgerEntryRepository
+  CreditApprovalService --> InvoiceRepository
+  CreditApprovalService ..> Invoice : overdue days
+  class PolicyVersionFns <<functions>> {
+    + nextPolicyVersion(latest, requestedFrom, now)
+  }
+  class CreditPolicyService {
+    + list(now)
+    + createVersion(user, dto, now)
+  }
+  class CreditLimitService {
+    + changeLimit(user, workshopId, dto)  <<limit and payment term>>
+    + history(workshopId)
+  }
+  interface WorkshopStatusRepository {
+    + setStatus(workshopId, status, tx)
+  }
+  class WorkshopStatusService {
+    + changeStatus(user, workshopId, dto, now)
+  }
+  WorkshopStatusService --> CreditAccountRepository : lock
+  WorkshopStatusService --> WorkshopStatusRepository : <<inject WORKSHOP_STATUS_REPOSITORY>>
+  WorkshopStatusService --> AuditLogRepository : reason
+  CreditPolicyService --> TransactionRunner
+  CreditLimitService --> TransactionRunner
+  CreditPolicyService ..> PolicyVersionFns
+  CreditPolicyService --> CreditPolicyRepository
+  CreditLimitService --> CreditAccountRepository : lock
+  CreditLimitService --> CreditLimitRepository
+}
+
+@enduml
