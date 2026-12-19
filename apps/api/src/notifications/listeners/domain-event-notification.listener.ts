@@ -119,5 +119,5 @@ function shortId(id: string): string {
 }
 
 function lira(kurus: number): string {
-  return `${Money.fromKurus(kurus).toString()} TRY`;
+  return Money.fromKurus(kurus).format();
 }
