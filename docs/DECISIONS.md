@@ -288,3 +288,8 @@ All other libraries are the ones listed in the technology section of the project
 - **What:** `validateEnv()` (`apps/api/src/common/config/env.validation.ts`) is passed to `ConfigModule.forRoot({ validate })`. It stops start-up if `DATABASE_URL` or `JWT_SECRET` is missing. With `NODE_ENV=production` it also refuses a `JWT_SECRET` shorter than 32 characters or equal to one of the example values.
 - **Why:** Found in the Phase 6 security review. Anyone who knows the JWT secret can sign a token for any user and role, and the example secret is in the repository. A clear start-up error is better than a server that runs with a guessable secret. Development and tests keep working with short secrets.
 - **Alternative:** A schema library such as Joi (an extra dependency for two variables) or only a note in the README (easy to miss).
+
+### D-54: The login cookie lives exactly as long as the JWT
+- **What:** `tokenLifetimeMs()` (`apps/api/src/common/auth/token-lifetime.ts`) converts `JWT_EXPIRES_IN` ("8h", "30m", "1d" or seconds) to milliseconds. The cookie's `maxAge` and the JWT's `expiresIn` both come from that one setting, and `validateEnv()` refuses a value it cannot read. `NODE_ENV` is documented in the README and `.env.example`.
+- **Why:** Found in the Phase 6 independent review. The cookie was fixed at 8 hours while the token's lifetime came from the environment, so with `JWT_EXPIRES_IN="1h"` the browser kept sending an expired token for 7 hours and the user saw "session expired" errors instead of being logged out.
+- **Alternative:** Use the `ms` package that `jsonwebtoken` uses internally (another direct dependency for a four-unit parser) or a session cookie without `maxAge` (would ignore the configured lifetime).

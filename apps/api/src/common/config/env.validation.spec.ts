@@ -34,4 +34,12 @@ describe('Environment validation', () => {
     const env = { ...base, NODE_ENV: 'production', JWT_SECRET: strongSecret };
     expect(validateEnv(env)).toBe(env);
   });
+
+  it('refuses a JWT_EXPIRES_IN that is not a duration, so the cookie and token agree', () => {
+    expect(() => validateEnv({ ...base, JWT_EXPIRES_IN: '8 hours' })).toThrow(/JWT_EXPIRES_IN/);
+  });
+
+  it('accepts a JWT_EXPIRES_IN such as "1h"', () => {
+    expect(() => validateEnv({ ...base, JWT_EXPIRES_IN: '1h' })).not.toThrow();
+  });
 });

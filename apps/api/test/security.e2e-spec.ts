@@ -70,6 +70,8 @@ describe('Security and validation (integration)', () => {
       const cookie = workshopCookie.join('; ');
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/SameSite=Lax/);
+      // .env.test sets JWT_EXPIRES_IN="1h": the cookie must expire with the token.
+      expect(cookie).toMatch(/Max-Age=3600/);
     });
 
     it('answers an unknown route with the standard error format only', async () => {

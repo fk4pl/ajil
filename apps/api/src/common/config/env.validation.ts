@@ -1,3 +1,5 @@
+import { tokenLifetimeMs } from '../auth/token-lifetime';
+
 /** The placeholder values from .env.example and .env.test.example. */
 const EXAMPLE_SECRETS = [
   'change-me-to-a-long-random-string',
@@ -17,6 +19,11 @@ export function validateEnv(env: Record<string, unknown>): Record<string, unknow
     if (typeof env[name] !== 'string' || env[name] === '') {
       throw new Error(`Missing environment variable ${name}; see .env.example.`);
     }
+  }
+
+  const lifetime = env.JWT_EXPIRES_IN;
+  if (lifetime !== undefined && (typeof lifetime !== 'string' || !tokenLifetimeMs(lifetime))) {
+    throw new Error('JWT_EXPIRES_IN must look like "8h", "30m", "1d" or a number of seconds.');
   }
 
   if (env.NODE_ENV === 'production') {
