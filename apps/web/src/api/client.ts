@@ -4,12 +4,15 @@
  * backend's { error: { code, message } } format.
  */
 export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly code: string,
-    message: string,
-  ) {
+  // Plain fields instead of constructor parameter properties, so Node's
+  // built-in TypeScript support can run this file in the web unit tests.
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
     super(message);
+    this.status = status;
+    this.code = code;
   }
 }
 
