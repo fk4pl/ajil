@@ -42,5 +42,9 @@
     "@prisma/engines@6.19.3": true,
     "bcrypt": false,
     "@parcel/watcher": false
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "deepmerge-ts": "^8.0.2"
   }
 }
