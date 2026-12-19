@@ -46,7 +46,9 @@ Cross-cutting parts (`apps/api/src`):
 | Domain events | `shared/events/domain-events.ts` | Event classes and names (Observer) |
 | Audit log | `shared/audit/*` | `AuditLogRepository.record(...)` |
 | Business calendar | `shared/domain/business-calendar.ts` | "Today" and day counts in Europe/Istanbul (reminders, dashboard) |
-| Security headers, CORS | `main.ts` | `helmet`, CORS restricted to `WEB_ORIGIN` with credentials |
+| Security headers, cookies | `app.setup.ts` | `helmet` and `cookie-parser`, shared with the integration tests (Phase 6) |
+| CORS | `main.ts` | CORS restricted to `WEB_ORIGIN` with credentials |
+| Configuration check | `common/config/env.validation.ts` | Start-up fails without `DATABASE_URL` / `JWT_SECRET`, or with a weak secret in production (D-53) |
 | Rate limiting | `auth/auth.controller.ts` | At most 5 login attempts per minute (`@nestjs/throttler`) |
 
 ### 1.2 Modules
@@ -612,3 +614,23 @@ repeat); `pages/credit/WorkshopsPage.tsx` (credit usage per workshop, near-limit
 changes a limit with a reason; limit history); `pages/credit/CreditPolicyPage.tsx` (versions with the one
 in force marked; admin form for a new version, prefilled with the current values). The Phase 0
 `PlaceholderPage` component is removed because no screen uses it any more.
+
+### 5.7 Quality and delivery (Phase 6)
+
+No new business module; this phase checks and hardens what exists.
+
+- **Lint and format:** one root ESLint flat config (`eslint.config.mjs`) and Prettier
+  (`.prettierrc.json`) for both apps; `npm run lint` and `npm run format:check` pass (D-49).
+- **Security review fixes:** an order total that does not fit in a 32-bit money column is refused
+  in the domain (`Money.MAX_STORABLE_KURUS`, `Money.isStorable()`, `Order.place()`, D-50); the
+  login verifies a dummy hash for unknown emails, so timing does not reveal which accounts exist
+  (`AuthService`, D-52); the environment is validated at start-up (D-53); vulnerable Prisma CLI
+  dependencies are overridden and the remaining dev-only audit findings are documented (D-51).
+  `helmet` and `cookie-parser` moved from `main.ts` to `configureApp()` so the integration tests
+  run with the same middleware as the real server.
+- **Tests:** unit tests for `HttpExceptionFilter`, `JwtAuthGuard` and `validateEnv`; integration
+  tests for security headers, cookie flags, the error body shape and oversized orders; web unit
+  tests for money formatting and the API client. `npm run test:report` now also runs the web
+  tests (reporter `apps/web/scripts/json-reporter.mjs`).
+- **Documentation:** UML diagrams checked against the code and regenerated, SRS requirements,
+  README user guide, `docs/DEMO_SCRIPT.md` and `docs/REQUIREMENTS_CHECKLIST.md`.
