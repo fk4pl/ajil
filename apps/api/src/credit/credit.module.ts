@@ -15,9 +15,13 @@ import { CREDIT_POLICY_REPOSITORY } from './repositories/credit-policy.repositor
 import { PrismaCreditAccountRepository } from './repositories/prisma-credit-account.repository';
 import { PrismaCreditLimitRepository } from './repositories/prisma-credit-limit.repository';
 import { PrismaCreditPolicyRepository } from './repositories/prisma-credit-policy.repository';
+import { PrismaWorkshopStatusRepository } from './repositories/prisma-workshop-status.repository';
+import { WORKSHOP_STATUS_REPOSITORY } from './repositories/workshop-status.repository';
+import { WorkshopStatusService } from './workshop-status.service';
 
 /**
- * Phase 1 (credit rules) and Phase 5 (policy and limit history).
+ * Credit rules and the credit check, policy versions, credit terms (limit and
+ * payment term) and workshop status.
  * To add a credit rule: write a class that implements CreditRule and add it
  * to the list below. No other code changes (Open/Closed).
  */
@@ -36,9 +40,11 @@ import { PrismaCreditPolicyRepository } from './repositories/prisma-credit-polic
     CreditApprovalService,
     CreditPolicyService,
     CreditLimitService,
+    WorkshopStatusService,
     { provide: CREDIT_ACCOUNT_REPOSITORY, useClass: PrismaCreditAccountRepository },
     { provide: CREDIT_LIMIT_REPOSITORY, useClass: PrismaCreditLimitRepository },
     { provide: CREDIT_POLICY_REPOSITORY, useClass: PrismaCreditPolicyRepository },
+    { provide: WORKSHOP_STATUS_REPOSITORY, useClass: PrismaWorkshopStatusRepository },
   ],
   exports: [CreditApprovalService, CREDIT_ACCOUNT_REPOSITORY, CREDIT_POLICY_REPOSITORY],
 })

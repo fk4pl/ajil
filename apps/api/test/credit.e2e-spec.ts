@@ -125,6 +125,73 @@ describe('Credit policy and limits (integration)', () => {
     });
   });
 
+  describe('workshop status', () => {
+    const setStatus = (status: string, reason: string, cookie = cookies.admin) =>
+      api()
+        .patch(`/api/credit/accounts/${workshopId}/status`)
+        .set('Cookie', cookie)
+        .send({ status, reason });
+
+    it('puts a workshop ON_HOLD with a reason, so AccountStatusRule rejects its next order', async () => {
+      const response = await setStatus('ON_HOLD', 'Cheque bounced').expect(200);
+      expect(response.body).toMatchObject({
+        workshopId,
+        oldStatus: 'ACTIVE',
+        newStatus: 'ON_HOLD',
+        reason: 'Cheque bounced',
+      });
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { action: 'WORKSHOP_STATUS_CHANGED', entityId: workshopId },
+      });
+      expect(audit.data).toMatchObject({ newStatus: 'ON_HOLD', reason: 'Cheque bounced' });
+
+      try {
+        const product = await prisma.product.findFirstOrThrow({
+          where: { active: true },
+          orderBy: { unitPrice: 'asc' },
+        });
+        const order = (
+          await api()
+            .post('/api/orders')
+            .set('Cookie', cookies.garage)
+            .send({ lines: [{ productId: product.id, quantity: 1 }] })
+            .expect(201)
+        ).body;
+        const decision = await api()
+          .post(`/api/orders/${order.id}/approve`)
+          .set('Cookie', cookies.staff)
+          .expect(200);
+
+        expect(decision.body.status).toBe('REJECTED');
+        expect(decision.body.rejectionReason).toMatch(/ON_HOLD/);
+        expect(decision.body.creditCheckSnapshot.rules).toContainEqual(
+          expect.objectContaining({ rule: 'AccountStatusRule', passed: false }),
+        );
+      } finally {
+        await setStatus('ACTIVE', 'Cheque cleared').expect(200);
+      }
+    });
+
+    it('rejects setting the status the workshop already has (422)', async () => {
+      const response = await setStatus('ACTIVE', 'Already active').expect(422);
+      expect(response.body.error.code).toBe('STATUS_UNCHANGED');
+    });
+
+    it('returns 400 for an unknown status or a missing reason', async () => {
+      await setStatus('FROZEN', 'Unknown status').expect(400);
+      await api()
+        .patch(`/api/credit/accounts/${workshopId}/status`)
+        .set('Cookie', cookies.admin)
+        .send({ status: 'BLOCKED' })
+        .expect(400);
+    });
+
+    it('returns 403 when supplier staff or a workshop user tries to change the status', async () => {
+      await setStatus('BLOCKED', 'Not allowed', cookies.staff).expect(403);
+      await setStatus('BLOCKED', 'Not allowed', cookies.garage).expect(403);
+    });
+  });
+
   describe('credit limit changes', () => {
     it('changes the limit and records the old value, the reason and who changed it', async () => {
       const response = await api()

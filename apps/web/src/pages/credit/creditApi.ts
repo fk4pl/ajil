@@ -40,6 +40,17 @@ export interface CreditTermsInput {
   reason: string;
 }
 
+export type WorkshopStatus = 'ACTIVE' | 'ON_HOLD' | 'BLOCKED';
+
+export interface WorkshopStatusChange {
+  workshopId: string;
+  oldStatus: WorkshopStatus;
+  newStatus: WorkshopStatus;
+  reason: string;
+  changedByName: string;
+  changedAt: string;
+}
+
 export const creditApi = {
   policies: () => api.get<CreditPolicy[]>('/credit/policies'),
   /** Admin only. Saves a new version; existing versions are never changed. */
@@ -50,4 +61,7 @@ export const creditApi = {
     api.patch<CreditLimitChange>(`/credit/accounts/${workshopId}/limit`, input),
   limitHistory: (workshopId: string) =>
     api.get<CreditLimitChange[]>(`/credit/accounts/${workshopId}/limit-history`),
+  /** Admin only. Only an ACTIVE workshop's orders can be approved (AccountStatusRule). */
+  changeStatus: (workshopId: string, status: WorkshopStatus, reason: string) =>
+    api.patch<WorkshopStatusChange>(`/credit/accounts/${workshopId}/status`, { status, reason }),
 };
