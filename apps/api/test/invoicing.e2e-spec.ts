@@ -13,7 +13,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 describe('Delivery, invoicing and ledger (integration)', () => {
   let app: INestApplication;
   const prisma = new PrismaClient();
-  const cookies: Record<'staff' | 'kaya' | 'demir', string[]> = { staff: [], kaya: [], demir: [] };
+  const cookies: Record<'admin' | 'staff' | 'kaya' | 'demir', string[]> = {
+    admin: [],
+    staff: [],
+    kaya: [],
+    demir: [],
+  };
   let kayaWorkshopId: string;
   let demirWorkshopId: string;
   let cheapestProductId: string;
@@ -47,6 +52,7 @@ describe('Delivery, invoicing and ledger (integration)', () => {
 
   beforeAll(async () => {
     app = await createTestApp();
+    cookies.admin = await loginAs(app, USERS.admin);
     cookies.staff = await loginAs(app, USERS.staff);
     cookies.kaya = await loginAs(app, USERS.kaya);
     cookies.demir = await loginAs(app, USERS.demir);
@@ -288,10 +294,14 @@ describe('Delivery, invoicing and ledger (integration)', () => {
         where: { workshopId: kayaWorkshopId },
       });
       const newTerm = account.paymentTermDays + 15;
-      await prisma.creditAccount.update({
-        where: { workshopId: kayaWorkshopId },
-        data: { paymentTermDays: newTerm },
-      });
+      // The admin changes the term through the API (with a reason), as in the UI.
+      const changeTerm = (paymentTermDays: number, reason: string) =>
+        api()
+          .patch(`/api/credit/accounts/${kayaWorkshopId}/limit`)
+          .set('Cookie', cookies.admin)
+          .send({ newLimit: account.creditLimit, paymentTermDays, reason })
+          .expect(200);
+      await changeTerm(newTerm, 'Longer term agreed');
       try {
         const after = await approvedOrder();
         await deliver(after.id).expect(200);
@@ -303,10 +313,7 @@ describe('Delivery, invoicing and ledger (integration)', () => {
           newTerm * DAY_MS,
         );
       } finally {
-        await prisma.creditAccount.update({
-          where: { workshopId: kayaWorkshopId },
-          data: { paymentTermDays: account.paymentTermDays },
-        });
+        await changeTerm(account.paymentTermDays, 'Back to the standard term');
       }
     });
   });

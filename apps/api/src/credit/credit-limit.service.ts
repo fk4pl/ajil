@@ -24,6 +24,8 @@ export interface CreditLimitChangeView {
   workshopId: string;
   oldLimit: number;
   newLimit: number;
+  oldPaymentTermDays: number;
+  newPaymentTermDays: number;
   reason: string;
   changedById: string;
   changedByName: string;
@@ -31,9 +33,10 @@ export interface CreditLimitChangeView {
 }
 
 /**
- * Changing a workshop's credit limit. The change is saved as a history row
- * (who, when, old and new value, why); existing invoices and their due dates
- * are not touched, so a new limit only affects later credit checks.
+ * Changing a workshop's credit terms: the limit and, optionally, the payment
+ * term. The change is saved as a history row (who, when, old and new values,
+ * why); existing invoices and their due dates are not touched, so a new limit
+ * only affects later credit checks and a new term only later invoices.
  */
 @Injectable()
 export class CreditLimitService {
@@ -54,8 +57,12 @@ export class CreditLimitService {
       // moment sees either the old limit or the new one, never a mix.
       const account = await this.accounts.lockByWorkshopId(workshopId, tx);
       if (!account) throw noAccount();
-      if (account.creditLimit === dto.newLimit) {
-        throw new DomainError('LIMIT_UNCHANGED', 'The new limit is the same as the current one.');
+      const newPaymentTermDays = dto.paymentTermDays ?? account.paymentTermDays;
+      if (account.creditLimit === dto.newLimit && account.paymentTermDays === newPaymentTermDays) {
+        throw new DomainError(
+          'TERMS_UNCHANGED',
+          'The new limit and payment term are the same as the current ones.',
+        );
       }
 
       const change = await this.limits.changeLimit(
@@ -63,6 +70,8 @@ export class CreditLimitService {
           workshopId,
           oldLimit: account.creditLimit,
           newLimit: dto.newLimit,
+          oldPaymentTermDays: account.paymentTermDays,
+          newPaymentTermDays,
           reason: dto.reason,
           changedById: user.id,
         },
@@ -74,7 +83,14 @@ export class CreditLimitService {
           action: 'CREDIT_LIMIT_CHANGED',
           entityType: 'CreditAccount',
           entityId: account.id,
-          data: { workshopId, oldLimit: change.oldLimit, newLimit: change.newLimit },
+          data: {
+            workshopId,
+            oldLimit: change.oldLimit,
+            newLimit: change.newLimit,
+            oldPaymentTermDays: change.oldPaymentTermDays,
+            newPaymentTermDays: change.newPaymentTermDays,
+            reason: change.reason,
+          },
         },
         tx,
       );
