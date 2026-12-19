@@ -95,7 +95,7 @@ describe('ReminderService', () => {
       expect.objectContaining({
         type: 'INVOICE_OVERDUE',
         relatedInvoiceId: 'overdue',
-        message: expect.stringContaining('Open amount: 60.00 TRY'),
+        message: expect.stringContaining('Open amount: ₺60,00'),
       }),
     ]);
   });

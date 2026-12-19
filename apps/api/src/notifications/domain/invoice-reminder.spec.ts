@@ -32,7 +32,7 @@ describe('Invoice reminder rule', () => {
     });
     expect(reminder!.openAmount.toKurus()).toBe(100_000);
     expect(reminder!.message).toBe(
-      'Invoice INV-2026-0001 is due in 2 days (2026-12-20). Open amount: 1000.00 TRY.',
+      'Invoice INV-2026-0001 is due in 2 days (2026-12-20). Open amount: ₺1.000,00.',
     );
   });
 
