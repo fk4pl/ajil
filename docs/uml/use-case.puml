@@ -1,7 +1,6 @@
 @startuml use-case
 title Ajil – Use-case diagram
-' Checked against the controllers in Phase 6. User management is not implemented
-' (demo users come from the seed), so it is not shown.
+' Checked against the controllers.
 left to right direction
 skinparam packageStyle rectangle
 
@@ -31,10 +30,13 @@ rectangle Ajil {
   usecase "Approve / reject / receive return" as UC_Return
   usecase "View dashboard" as UC_Dashboard
   usecase "View workshops and credit accounts" as UC_Accounts
-  usecase "View credit policy versions\nand limit history" as UC_History
+  usecase "View a workshop's statement" as UC_WsStatement
+  usecase "View credit policy versions\nand terms history" as UC_History
   usecase "Manage products" as UC_Products
 
-  usecase "Change credit limit" as UC_Limit
+  usecase "Change credit limit\nand payment term" as UC_Limit
+  usecase "Change workshop status\n(with reason)" as UC_Status
+  usecase "Manage users\n(open workshop, add staff, list)" as UC_Users
   usecase "Add credit policy version" as UC_Policy
   usecase "Run reminder job manually" as UC_RunJob
 
@@ -59,10 +61,13 @@ Staff --> UC_Payment
 Staff --> UC_Return
 Staff --> UC_Dashboard
 Staff --> UC_Accounts
+Staff --> UC_WsStatement
 Staff --> UC_History
 Staff --> UC_Products
 
 Admin --> UC_Limit
+Admin --> UC_Status
+Admin --> UC_Users
 Admin --> UC_Policy
 Admin --> UC_RunJob
 

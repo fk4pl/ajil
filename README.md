@@ -22,7 +22,7 @@ Ajil does not lend money or move money; the supplier extends the credit and Ajil
 | [docs/REQUIREMENTS_CHECKLIST.md](docs/REQUIREMENTS_CHECKLIST.md) | Where each instructor requirement is met |
 | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | Step-by-step 10-minute demo |
 | [docs/INDUSTRY_VISIT.md](docs/INDUSTRY_VISIT.md) | Industry visit summary (template) |
-| [docs/uml/](docs/uml/) | PlantUML sources and PNGs |
+| [docs/uml/](docs/uml/) | PlantUML sources and PNGs: use-case, class (overview plus one per module and pattern), sequence, state and ER diagrams |
 
 ## Requirements
 

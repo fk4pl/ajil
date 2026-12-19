@@ -1,591 +1,96 @@
 @startuml class
-title Ajil – Class diagram (domain and pattern classes)
-' Domain and pattern classes, checked against apps/api/src.
+title Ajil – Class diagram: overview
+' The main class of each module and how the modules depend on each other.
+' Details per module and pattern: class-shared, class-credit, class-orders,
+' class-ledger-invoicing, class-payments, class-returns, class-observer,
+' class-reminders-reports. Checked against apps/api/src.
 skinparam classAttributeIconSize 0
 hide empty members
+left to right direction
 
-package "shared/domain" {
-  class Money <<value object>> {
-    - kurus: number
-    - Money(kurus)
-    + {static} ZERO: Money
-    + {static} MAX_STORABLE_KURUS = 2147483647
-    + {static} fromKurus(kurus): Money
-    + {static} fromLira(lira, kurus): Money
-    + {static} sum(amounts): Money
-    + {static} min(a, b): Money
-    + add(other): Money
-    + subtract(other): Money
-    + multiply(quantity): Money
-    + negate(): Money
-    + abs(): Money
-    + isZero() / isPositive() / isNegative(): boolean
-    + equals(other) / greaterThan(other) / lessThan(other): boolean
-    + greaterThanOrEqual(other) / lessThanOrEqual(other): boolean
-    + isStorable(): boolean
-    + toKurus(): number
-    + toJSON(): number
-    + toString(): string
-    + format(): string
-  }
-  class DomainError {
-    + code: string
-    + statusCode: number
-  }
-  DomainError --|> Error
-  Money ..> DomainError : throws
-  class BusinessCalendar <<functions>> {
-    + BUSINESS_TIME_ZONE = "Europe/Istanbul"
-    + businessDate(at): string
-    + daysBetween(from, to): number
-  }
+package "shared" {
+  class Money <<value object>>
+  abstract class DomainEvent
+  interface TransactionRunner
 }
 
-package "shared/events (Observer)" {
-  abstract class DomainEvent {
-    + occurredAt: Date
-    + actorId: string
-    + workshopId: string
-  }
-  class OrderApprovedEvent {
-    + orderId
-    + totalAmount
-  }
-  class OrderRejectedEvent {
-    + orderId
-    + reason
-  }
-  class InvoiceIssuedEvent {
-    + invoiceId
-    + invoiceNumber
-    + amount
-    + dueDate
-  }
-  class PaymentRecordedEvent {
-    + paymentId
-    + amount
-    + unallocatedAmount
-  }
-  class ReturnDecidedEvent {
-    + returnId
-    + invoiceNumber
-    + approved
-    + rejectionReason
-  }
-  class ReturnReceivedEvent {
-    + returnId
-    + invoiceId
-    + invoiceNumber
-    + creditAmount
-    + unusedCredit
-  }
-  DomainEvent <|-- OrderApprovedEvent
-  DomainEvent <|-- OrderRejectedEvent
-  DomainEvent <|-- InvoiceIssuedEvent
-  DomainEvent <|-- PaymentRecordedEvent
-  DomainEvent <|-- ReturnDecidedEvent
-  DomainEvent <|-- ReturnReceivedEvent
+package "orders  [State]" {
+  class OrderService
+  class Order <<aggregate>>
+  abstract class OrderState <<state>>
 }
 
-package "shared/persistence" {
-  interface TransactionRunner {
-    + run<T>(work: (tx) => Promise<T>): Promise<T>
-  }
-  class PrismaTransactionRunner
-  TransactionRunner <|.. PrismaTransactionRunner
-}
-
-package "Repository interfaces" {
-  interface UserRepository {
-    + findByEmail(email)
-    + findById(id)
-  }
-  interface ProductRepository {
-    + search(filter)
-    + findById(id, tx?)
-    + findByIds(ids, tx?)
-    + findBySku(sku)
-    + create(data)
-    + update(id, changes)
-  }
-  interface OrderRepository {
-    + findById(id, tx?)
-    + findMany(filter)
-    + sumApprovedNotDelivered(workshopId, tx?)
-    + create(order, tx?)
-    + save(order, previousStatus, tx?)
-  }
-  interface CreditAccountRepository {
-    + findByWorkshopId(workshopId, tx?)
-    + lockByWorkshopId(workshopId, tx)
-    + findAll()
-  }
-  interface CreditPolicyRepository {
-    + findActive(at, tx?)
-    + findAll()
-    + findLatest(tx?)
-    + create(policy, tx?)
-  }
-  interface CreditLimitRepository {
-    + changeLimit(change, tx)
-    + findHistory(workshopId)
-  }
-  interface InvoiceRepository {
-    + findById(id, tx?)
-    + findByWorkshop(workshopId, tx?)
-    + findMany(filter)
-    + findLatestNumber(tx?)
-    + create(invoice, tx?)
-  }
-  interface DeliveryRepository {
-    + create(delivery, tx?)
-  }
-  interface LedgerEntryRepository {
-    + append(draft: LedgerEntryDraft, tx?)
-    + balanceOf(workshopId, tx?)
-    + findByWorkshop(workshopId)
-  }
-  interface PaymentRepository {
-    + findById(id, tx?)
-    + findMany(filter)
-    + findByWorkshop(workshopId, tx?)
-    + create(payment, tx?)
-    + addAllocations(paymentId, allocations, tx?)
-  }
-  interface WorkshopLookup {
-    + findAll()
-    + findById(id, tx?)
-  }
-  interface ReturnRepository {
-    + findById(id, tx?)
-    + findMany(filter)
-    + findReceivedByWorkshop(workshopId, tx?)
-    + returnedQuantities(invoiceId, tx?)
-    + create(ret: ProductReturn, tx?)
-    + save(ret, previousStatus, tx?)
-    + addCreditAllocations(returnId, allocations, tx?)
-  }
-  interface NotificationRepository {
-    + create(notification, tx?)
-    + createForWorkshopUsers(notification, tx?)
-    + findByUser(userId)
-    + markRead(id, userId): boolean
-  }
-  interface AuditLogRepository {
-    + record(entry, tx?)
-  }
-  class PrismaUserRepository
-  class PrismaAuditLogRepository
-  UserRepository <|.. PrismaUserRepository
-  AuditLogRepository <|.. PrismaAuditLogRepository
-}
-
-package "auth" {
-  interface PasswordHasher {
-    + hash(plain)
-    + verify(plain, hash)
-  }
-  class BcryptPasswordHasher
-  class AuthService {
-    + login(email, password)
-    + me(userId)
-    - dummyHash(): Promise<string>
-  }
-  PasswordHasher <|.. BcryptPasswordHasher
-  AuthService --> UserRepository : <<inject USER_REPOSITORY>>
-  AuthService --> PasswordHasher : <<inject PASSWORD_HASHER>>
-}
-
-package "ledger (Factory)" {
-  class LedgerEntryFactory <<factory>> {
-    + invoice(input): LedgerEntryDraft
-    + payment(input): LedgerEntryDraft
-    + returnCredit(input): LedgerEntryDraft
-    + reversal(original, input): LedgerEntryDraft
-    - build(input, type, referenceType, sign)
-  }
-  class LedgerEntryDraft <<product>> {
-    + workshopId
-    + type: LedgerEntryType
-    + amount: Money  (debit +, credit −)
-    + referenceType, referenceId
-    + reversesEntryId
-    + description, createdById
-    + createdAt?: Date
-  }
-  class Statement {
-    + rows: StatementRow[]
-    + totalDebit: Money
-    + totalCredit: Money
-    + closingBalance: Money
-  }
-  class LedgerService {
-    + statement(user, workshopId?)
-    - workshopFor(user, requested?)
-  }
-  LedgerEntryFactory ..> LedgerEntryDraft : creates
-  LedgerEntryFactory ..> DomainError : throws for amount <= 0
-  LedgerEntryDraft ..> Money
-  LedgerEntryRepository ..> LedgerEntryDraft : append
-  LedgerService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
-  LedgerService ..> Statement : creates
+package "credit  [Strategy]" {
+  class CreditApprovalService
+  interface CreditRule <<strategy>>
+  class CreditPolicyService
+  class CreditLimitService
+  class WorkshopStatusService
+  interface CreditPolicyRepository
 }
 
 package "invoicing" {
-  class Invoice <<read model>> {
-    + id: string
-    + dueDate: Date
-    + amount: Money
-    + paidAmount: Money
-    + returnedAmount: Money <<return credit allocations>>
-    + openAmount: Money
-    + {static} from(data): Invoice
-    + {static} dueDateFor(issueDate, termDays): Date
-    + status(now): InvoiceStatus
-    + isOverdue(now): boolean
-    + overdueDays(now): number
-  }
-  enum InvoiceStatus {
-    OPEN
-    PARTIALLY_PAID
-    PAID
-    OVERDUE
-  }
-  class DeliveredOrder <<interface>> {
-    + orderId, workshopId, lines
-    + deliveredAt, deliveredById, note
-    + paymentTermDays
-  }
-  class InvoicingService {
-    + issueForDelivery(order: DeliveredOrder, tx): InvoiceIssuedEvent
-    + list(user, query)
-    + get(user, id)
-  }
-  Invoice ..> InvoiceStatus
-  Invoice ..> Money
-  InvoicingService ..> DeliveredOrder
-  InvoicingService ..> Invoice
-  InvoicingService --> InvoiceRepository : <<inject INVOICE_REPOSITORY>>
-  InvoicingService --> DeliveryRepository : <<inject DELIVERY_REPOSITORY>>
-  InvoicingService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
-  InvoicingService --> LedgerEntryFactory : uses
-  InvoicingService ..> InvoiceIssuedEvent : creates
+  class InvoicingService
+  class Invoice <<read model>>
 }
 
-package "credit (Strategy)" {
-  interface CreditRule <<strategy>> {
-    + name: string
-    + evaluate(context: CreditCheckContext): RuleResult
-  }
-  class CreditCheckContext <<interface>> {
-    + workshopStatus
-    + creditLimit: Money
-    + exposure: Money
-    + orderTotal: Money
-    + oldestOverdueDays: number
-    + maxOverdueDaysBeforeHold: number
-  }
-  class RuleResult <<interface>> {
-    + rule: string
-    + passed: boolean
-    + message: string
-  }
-  class AccountStatusRule
-  class OverdueInvoiceRule
-  class CreditLimitRule
-  class CreditCheckResult {
-    + approved: boolean
-    + rejectionReason: string | null
-    + policyVersion: number
-    + toSnapshot(): CreditCheckSnapshot
-  }
-  class CreditApprovalService {
-    - rules: CreditRule[]
-    + lockAccount(workshopId, tx)
-    + check(input, tx?): CreditCheckResult
-    + preview(workshopId, approvedNotDelivered)
-    - buildContext(input, now, tx?): {context, policyVersion}
-  }
-  CreditRule <|.. AccountStatusRule
-  CreditRule <|.. OverdueInvoiceRule
-  CreditRule <|.. CreditLimitRule
-  CreditRule ..> CreditCheckContext
-  CreditRule ..> RuleResult
-  CreditApprovalService o--> "1..*" CreditRule : <<inject CREDIT_RULES>>
-  CreditApprovalService ..> CreditCheckResult : creates
-  CreditApprovalService --> CreditAccountRepository
-  CreditApprovalService --> CreditPolicyRepository
-  CreditApprovalService --> LedgerEntryRepository
-  CreditApprovalService --> InvoiceRepository
-  CreditApprovalService ..> Invoice : overdue days
-  class PolicyVersionFns <<functions>> {
-    + nextPolicyVersion(latest, requestedFrom, now)
-  }
-  class CreditPolicyService {
-    + list(now)
-    + createVersion(user, dto, now)
-  }
-  class CreditLimitService {
-    + changeLimit(user, workshopId, dto)
-    + history(workshopId)
-  }
-  CreditPolicyService ..> PolicyVersionFns
-  CreditPolicyService --> CreditPolicyRepository
-  CreditLimitService --> CreditAccountRepository : lock
-  CreditLimitService --> CreditLimitRepository
+package "ledger  [Factory]" {
+  class LedgerEntryFactory <<factory>>
+  class LedgerService
 }
 
-package "orders (State)" {
-  abstract class OrderState <<state>> {
-    + {abstract} status: OrderStatus
-    + approve(): OrderState
-    + reject(): OrderState
-    + cancel(): OrderState
-    + deliver(): OrderState
-    + isFinal(): boolean
-  }
-  class PendingApprovalState
-  class ApprovedState
-  class DeliveredState
-  class RejectedState
-  class CancelledState
-  class IllegalOrderTransitionError
-  class Order <<aggregate>> {
-    - state: OrderState
-    + id, workshopId, lines
-    + status: OrderStatus
-    + totalAmount: Money
-    + decision: OrderDecision | null
-    + rejectionReason: string | null
-    + cancelledAt: Date | null
-    + {static} place(input): Order
-    + {static} restore(data): Order
-    + approve(decision)
-    + reject(reason, decision)
-    + cancel(at)
-    + markDelivered(at, now)
-  }
-  class OrderService {
-    + place(user, dto)
-    + list(user, query)
-    + get(user, id)
-    + cancel(user, id)
-    + creditPreview(user)
-    + creditCheck(id)
-    + approve(user, id)
-    + reject(user, id, reason)
-    + deliver(user, id, dto)
-    - decide(user, id, manualReason)
-    - recordDecision(user, order, manual, tx)
-    - publishDecision(user, order)
-  }
-  OrderState <|-- PendingApprovalState
-  OrderState <|-- ApprovedState
-  OrderState <|-- DeliveredState
-  OrderState <|-- RejectedState
-  OrderState <|-- CancelledState
-  OrderState ..> IllegalOrderTransitionError : throws
-  IllegalOrderTransitionError --|> DomainError
-  Order *--> "1" OrderState : current state
-  Order ..> Money
-  OrderService ..> Order
-  OrderService --> OrderRepository : <<inject ORDER_REPOSITORY>>
-  OrderService --> ProductRepository : <<inject PRODUCT_REPOSITORY>>
-  OrderService --> CreditApprovalService
-  OrderService --> TransactionRunner
-  OrderService ..> OrderApprovedEvent : publishes
-  OrderService ..> OrderRejectedEvent : publishes
-  OrderService --> InvoicingService : deliver() calls\nissueForDelivery()
-  OrderService ..> InvoiceIssuedEvent : publishes
-  OrderService --> PaymentService : deliver() calls\napplyAdvances(tx)
-  OrderService --> ReturnCreditService : deliver() calls\napplyToOpenInvoices(tx)
+package "payments  [Strategy]" {
+  class PaymentService
+  interface PaymentAllocationStrategy <<strategy>>
 }
 
-package "payments (Strategy)" {
-  interface PaymentAllocationStrategy <<strategy>> {
-    + allocate(amount: Money, openInvoices): AllocationPlan
-  }
-  class FifoAllocationStrategy {
-    + allocate(amount, openInvoices): AllocationPlan
-    .. module function ..
-    oldestFirst(invoices)
-  }
-  class OpenInvoice <<interface>> {
-    + invoiceId
-    + number
-    + issueDate
-    + dueDate
-    + openAmount: Money
-  }
-  class AllocationPlan <<interface>> {
-    + allocations: {invoiceId, amount: Money}[]
-    + remainder: Money
-  }
-  class PaymentService {
-    + record(user, dto)
-    + applyAdvances(workshopId, actorId, tx)
-    + list(user, query)
-    + get(user, id)
-    + listWorkshops()
-    - openInvoices(workshopId, tx)
-  }
-  PaymentAllocationStrategy <|.. FifoAllocationStrategy
-  PaymentAllocationStrategy ..> OpenInvoice
-  PaymentAllocationStrategy ..> AllocationPlan
-  AllocationPlan ..> Money
-  PaymentService --> PaymentAllocationStrategy : <<inject PAYMENT_ALLOCATION_STRATEGY>>
-  PaymentService --> PaymentRepository : <<inject PAYMENT_REPOSITORY>>
-  PaymentService --> InvoiceRepository : <<inject INVOICE_REPOSITORY>>
-  PaymentService --> WorkshopLookup : <<inject WORKSHOP_LOOKUP>>
-  PaymentService --> LedgerEntryFactory
-  PaymentService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
-  PaymentService --> CreditApprovalService : lockAccount()
-  PaymentService --> TransactionRunner
-  PaymentService ..> Invoice : openAmount
-  PaymentService ..> PaymentRecordedEvent : publishes
+package "returns  [State]" {
+  class ReturnService
+  class ReturnCreditService
+  abstract class ReturnState <<state>>
 }
 
-package "returns (State)" {
-  abstract class ReturnState <<state>> {
-    + status: ReturnStatus
-    + approve(): ReturnState
-    + reject(): ReturnState
-    + receive(): ReturnState
-    + isFinal(): boolean
-  }
-  class ReturnRequestedState
-  class ReturnApprovedState
-  class ReturnRejectedState
-  class ReturnReceivedState
-  class IllegalReturnTransitionError
-  class ProductReturn <<aggregate>> {
-    + lines: ReturnLine[]
-    + status: ReturnStatus
-    + totalAmount: Money
-    + decidedById, decidedAt, rejectionReason
-    + receivedById, receivedAt
-    + {static} request(input): ProductReturn
-    + {static} restore(data): ProductReturn
-    + approve(by, at)
-    + reject(by, reason, at)
-    + receive(by, at)
-  }
-  class "return-credit.ts" as ReturnCreditFns <<functions>> {
-    + planReturnCredit(credit, ownInvoiceId, open, strategy): AllocationPlan
-    + unusedReturnCredit(ret): Money
-  }
-  class ReturnService {
-    + request(user, dto)
-    + approve(user, id)
-    + reject(user, id, reason)
-    + receive(user, id)
-    + list(user, query)
-    + get(user, id)
-    + returnableLines(user, invoiceId)
-    - decide(user, id, change, action)
-    - loadInvoice(user, invoiceId)
-  }
-  class ReturnCreditService {
-    + allocateReceived(ret, tx): AllocationPlan
-    + applyToOpenInvoices(workshopId, actorId, tx)
-    - openInvoices(workshopId, tx)
-  }
-  ReturnState <|-- ReturnRequestedState
-  ReturnState <|-- ReturnApprovedState
-  ReturnState <|-- ReturnRejectedState
-  ReturnState <|-- ReturnReceivedState
-  ReturnState ..> IllegalReturnTransitionError : throws
-  IllegalReturnTransitionError --|> DomainError
-  ProductReturn *--> "1" ReturnState : current state
-  ProductReturn ..> Money
-  ReturnService ..> ProductReturn
-  ReturnService --> ReturnRepository : <<inject RETURN_REPOSITORY>>
-  ReturnService --> InvoiceRepository : <<inject INVOICE_REPOSITORY>>
-  ReturnService --> CreditApprovalService : lockAccount()
-  ReturnService --> LedgerEntryFactory : returnCredit()
-  ReturnService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
-  ReturnService --> ReturnCreditService
-  ReturnService --> TransactionRunner
-  ReturnService ..> ReturnDecidedEvent : publishes
-  ReturnService ..> ReturnReceivedEvent : publishes
-  ReturnCreditService ..> ReturnCreditFns
-  ReturnCreditService --> PaymentAllocationStrategy : <<inject PAYMENT_ALLOCATION_STRATEGY>>
-  ReturnCreditService --> ReturnRepository
-  ReturnCreditService --> InvoiceRepository
-  ReturnCreditFns ..> PaymentAllocationStrategy
-}
-
-package "notifications (Observer)" {
-  class DomainEventNotificationListener <<observer>> {
-    + onOrderApproved(event) <<OnEvent order.approved>>
-    + onOrderRejected(event) <<OnEvent order.rejected>>
-    + onInvoiceIssued(event) <<OnEvent invoice.issued>>
-    + onPaymentRecorded(event) <<OnEvent payment.recorded>>
-    + onReturnDecided(event) <<OnEvent return.decided>>
-    + onReturnReceived(event) <<OnEvent return.received>>
-    - notify(notification)
-  }
-  DomainEventNotificationListener ..> OrderApprovedEvent : observes
-  DomainEventNotificationListener ..> OrderRejectedEvent : observes
-  DomainEventNotificationListener ..> InvoiceIssuedEvent : observes
-  DomainEventNotificationListener ..> PaymentRecordedEvent : observes
-  DomainEventNotificationListener ..> ReturnDecidedEvent : observes
-  DomainEventNotificationListener ..> ReturnReceivedEvent : observes
-  DomainEventNotificationListener --> NotificationRepository : <<inject NOTIFICATION_REPOSITORY>>
-  class InvoiceReminderFns <<functions>> {
-    + reminderFor(invoice, now, dueSoonDays): InvoiceReminder | null
-    .. days counted in Europe/Istanbul ..
-  }
-  class InvoiceReminder <<interface>> {
-    + type: INVOICE_DUE_SOON | INVOICE_OVERDUE
-    + invoiceId: string
-    + invoiceNumber: string
-    + workshopId: string
-    + openAmount: Money
-    + date: string
-    + dedupKey: string
-    + message: string
-  }
-  class ReminderService {
-    + run(actorId, now): ReminderRunResult
-  }
-  class ReminderJob {
-    + runDaily() <<Cron 0 8 * * *, Europe/Istanbul>>
-  }
-  class NotificationService {
-    + list(user)
-    + markRead(user, id)
-  }
-  ReminderJob --> ReminderService
-  ReminderService ..> InvoiceReminderFns
-  InvoiceReminderFns ..> Invoice : status, openAmount
-  ReminderService ..> BusinessCalendar : Istanbul "today"
-  InvoiceReminderFns ..> InvoiceReminder : creates
-  ReminderService --> InvoiceRepository
-  ReminderService --> CreditPolicyRepository : dueSoonReminderDays
-  ReminderService --> NotificationRepository
-  NotificationService --> NotificationRepository
+package "notifications  [Observer]" {
+  class DomainEventNotificationListener <<observer>>
+  class ReminderService
 }
 
 package "reports" {
-  class CreditUsageFns <<functions>> {
-    + NEAR_LIMIT_USAGE_PERCENT = 80
-    + creditUsage(limit, ledgerBalance, approvedNotDelivered)
-  }
-  class ReceivablesFns <<functions>> {
-    + overdueSummary(invoices, now)
-    + balanceTotals(balances)
-  }
-  class ReportsService {
-    + creditAccounts()
-    + dashboard(now)
-  }
-  ReportsService ..> CreditUsageFns
-  ReportsService ..> ReceivablesFns
-  ReceivablesFns ..> Invoice : status, openAmount
-  ReportsService --> CreditAccountRepository
-  ReportsService --> LedgerEntryRepository
-  ReportsService --> OrderRepository
-  ReportsService --> InvoiceRepository
+  class ReportsService
 }
+
+package "auth / users" {
+  class AuthService
+  class UserManagementService
+}
+
+note "Every service depends on repository interfaces\n(injection tokens), never on Prisma: [Repository]" as RepoNote
+
+Order *-- OrderState
+OrderService --> Order
+OrderService --> CreditApprovalService : credit check\nunder row lock
+CreditApprovalService o-- "3" CreditRule
+OrderService --> InvoicingService : on delivery
+OrderService --> PaymentService : apply advance
+OrderService --> ReturnCreditService : apply return credit
+InvoicingService --> LedgerEntryFactory
+PaymentService --> LedgerEntryFactory
+ReturnService --> LedgerEntryFactory
+PaymentService --> PaymentAllocationStrategy
+ReturnCreditService --> PaymentAllocationStrategy : same FIFO rule
+ReturnService --> ReturnState
+ReturnService --> ReturnCreditService
+InvoicingService --> Invoice
+ReminderService --> Invoice
+ReportsService --> Invoice
+UserManagementService --> CreditPolicyRepository : default term
+CreditPolicyService --> CreditPolicyRepository : new version
+
+OrderService ..> DomainEvent : publishes
+PaymentService ..> DomainEvent : publishes
+ReturnService ..> DomainEvent : publishes
+DomainEventNotificationListener ..> DomainEvent : observes
+
+OrderService --> TransactionRunner
+Order ..> Money
 @enduml

@@ -1,0 +1,85 @@
+@startuml class-observer
+title Ajil – Class diagram: domain events and their listener (Observer)
+' Part of the class diagrams; see class.puml for the overview. Checked against apps/api/src.
+skinparam classAttributeIconSize 0
+hide empty members
+
+package "shared/events (Observer)" {
+  abstract class DomainEvent {
+    + occurredAt: Date
+    + actorId: string
+    + workshopId: string
+  }
+  class OrderApprovedEvent {
+    + orderId
+    + totalAmount
+  }
+  class OrderRejectedEvent {
+    + orderId
+    + reason
+  }
+  class InvoiceIssuedEvent {
+    + invoiceId
+    + invoiceNumber
+    + amount
+    + dueDate
+  }
+  class PaymentRecordedEvent {
+    + paymentId
+    + amount
+    + unallocatedAmount
+  }
+  class ReturnDecidedEvent {
+    + returnId
+    + invoiceNumber
+    + approved
+    + rejectionReason
+  }
+  class ReturnReceivedEvent {
+    + returnId
+    + invoiceId
+    + invoiceNumber
+    + creditAmount
+    + unusedCredit
+  }
+  DomainEvent <|-- OrderApprovedEvent
+  DomainEvent <|-- OrderRejectedEvent
+  DomainEvent <|-- InvoiceIssuedEvent
+  DomainEvent <|-- PaymentRecordedEvent
+  DomainEvent <|-- ReturnDecidedEvent
+  DomainEvent <|-- ReturnReceivedEvent
+}
+
+package "notifications (Observer)" {
+  interface NotificationRepository {
+    + create(notification, tx?)
+    + createForWorkshopUsers(notification, tx?)
+    + findByUser(userId)
+    + markRead(id, userId): boolean
+  }
+  class DomainEventNotificationListener <<observer>> {
+    + onOrderApproved(event) <<OnEvent order.approved>>
+    + onOrderRejected(event) <<OnEvent order.rejected>>
+    + onInvoiceIssued(event) <<OnEvent invoice.issued>>
+    + onPaymentRecorded(event) <<OnEvent payment.recorded>>
+    + onReturnDecided(event) <<OnEvent return.decided>>
+    + onReturnReceived(event) <<OnEvent return.received>>
+    - notify(notification)
+  }
+  DomainEventNotificationListener ..> OrderApprovedEvent : observes
+  DomainEventNotificationListener ..> OrderRejectedEvent : observes
+  DomainEventNotificationListener ..> InvoiceIssuedEvent : observes
+  DomainEventNotificationListener ..> PaymentRecordedEvent : observes
+  DomainEventNotificationListener ..> ReturnDecidedEvent : observes
+  DomainEventNotificationListener ..> ReturnReceivedEvent : observes
+  DomainEventNotificationListener --> NotificationRepository : <<inject NOTIFICATION_REPOSITORY>>
+}
+
+note bottom of DomainEventNotificationListener
+  Services publish events through EventEmitter2
+  (OrderService, InvoicingService via OrderService,
+  PaymentService, ReturnService). They do not know
+  this listener exists.
+end note
+
+@enduml
