@@ -152,9 +152,9 @@ All other libraries are the ones listed in the technology section of the project
 - **Why:** With `emitAsync` the workshop's notification exists when the response is sent, which makes the behaviour predictable and testable. Because the listener never throws, waiting cannot turn a saved delivery into an error. The approval was left unchanged to keep the Phase 1 code stable.
 - **Alternative:** `emit` everywhere (the integration test would have to poll, as the approval notification test does) or a message queue (far too much for this project).
 
-### D-28: Corrections are possible in the factory, but there is no reversal endpoint yet
-- **What:** `LedgerEntryFactory.reversal()` creates a `REVERSAL` entry with the opposite sign and `reversesEntryId`, and is unit-tested. No API calls it yet.
-- **Why:** A reversal only makes sense together with the business document it corrects (a bounced payment, a wrong return), and those use cases belong to Phases 3 and 4. Reversing a single entry without changing the invoice or payment would make the invoice open amount and the balance disagree.
+### D-28: Corrections are possible in the factory, but there is no reversal endpoint
+- **What:** `LedgerEntryFactory.reversal()` creates a `REVERSAL` entry with the opposite sign and `reversesEntryId`, and is unit-tested. No API calls it: the delivered system has no use case for correcting a recorded invoice, payment or return (see also D-33).
+- **Why:** A reversal only makes sense together with the business document it corrects (a bounced payment, a wrong return): the payment's allocations or the return's credit allocations would have to be undone in the same transaction. Reversing a single entry without changing the invoice or payment would make the invoice open amount and the balance disagree. A correction use case was left out of the project scope; the factory method shows how it would book the entry, and the append-only trigger guarantees that a correction can only ever be a new entry.
 - **Alternative:** A generic admin "reverse entry" endpoint now (easy to add, but easy to misuse).
 
 ### D-29: An invoice's open amount never goes below zero
