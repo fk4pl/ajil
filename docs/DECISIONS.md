@@ -283,3 +283,8 @@ All other libraries are the ones listed in the technology section of the project
 - **What:** `AuthService.login()` verifies the password against the user's hash or, for an unknown email, against a dummy hash made once with the same `PasswordHasher`.
 - **Why:** Found in the Phase 6 security review. The error message was already the same for both cases, but an unknown email skipped bcrypt and answered about 50–100 ms faster, so the timing still showed which emails have accounts. Now both paths do the same work.
 - **Alternative:** Leave it (the login rate limit slows the probing but does not stop it) or add a fixed delay (harder to get right than doing the same work).
+
+### D-53: The server checks its environment at start-up
+- **What:** `validateEnv()` (`apps/api/src/common/config/env.validation.ts`) is passed to `ConfigModule.forRoot({ validate })`. It stops start-up if `DATABASE_URL` or `JWT_SECRET` is missing. With `NODE_ENV=production` it also refuses a `JWT_SECRET` shorter than 32 characters or equal to one of the example values.
+- **Why:** Found in the Phase 6 security review. Anyone who knows the JWT secret can sign a token for any user and role, and the example secret is in the repository. A clear start-up error is better than a server that runs with a guessable secret. Development and tests keep working with short secrets.
+- **Alternative:** A schema library such as Joi (an extra dependency for two variables) or only a note in the README (easy to miss).
