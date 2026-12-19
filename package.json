@@ -16,10 +16,11 @@
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:seed": "npm run db:seed -w apps/api",
     "db:reset": "npm run db:reset -w apps/api",
-    "test": "npm run test -w apps/api && npm run test:e2e -w apps/api",
+    "test": "npm run test -w apps/api && npm run test:e2e -w apps/api && npm run test -w apps/web",
     "test:unit": "npm run test -w apps/api",
     "test:e2e": "npm run test:e2e -w apps/api",
-    "test:report": "npm run test:report -w apps/api"
+    "test:report": "npm run test:report -w apps/api",
+    "test:web": "npm run test -w apps/web"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

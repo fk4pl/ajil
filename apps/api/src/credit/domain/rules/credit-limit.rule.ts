@@ -12,8 +12,8 @@ export class CreditLimitRule implements CreditRule {
       rule: this.name,
       passed,
       message: passed
-        ? `Order total ${context.orderTotal} TRY fits into the available credit of ${available} TRY.`
-        : `Order total ${context.orderTotal} TRY exceeds the available credit of ${available} TRY.`,
+        ? `Order total ${context.orderTotal.format()} fits into the available credit of ${available.format()}.`
+        : `Order total ${context.orderTotal.format()} exceeds the available credit of ${available.format()}.`,
     };
   }
 }

@@ -29,6 +29,7 @@ import {
   Workshop,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { Money } from '../src/shared/domain/money';
 
 const prisma = new PrismaClient();
 
@@ -368,7 +369,7 @@ class DemoSeeder {
       allocations: [[invoice.id, lira(3_400)]],
     });
     await this.notification(user, NotificationType.PAYMENT_RECORDED, 5, null,
-      'Your payment of 4,000.00 TRY was recorded. 600.00 TRY was kept as credit on your account.');
+      'Your payment of ₺4.000,00 was recorded. ₺600,00 was kept as credit on your account.');
 
     await this.order(workshop, user, OrderStatus.CANCELLED, {
       orderedDaysAgo: 6,
@@ -384,7 +385,7 @@ class DemoSeeder {
       ],
     });
     await this.notification(user, NotificationType.ORDER_APPROVED, 1, null,
-      `Your order of ${(approved.totalAmount / 100).toFixed(2)} TRY was approved.`);
+      `Your order of ${Money.fromKurus(approved.totalAmount).format()} was approved.`);
     await this.order(workshop, user, OrderStatus.PENDING_APPROVAL, {
       orderedDaysAgo: 0,
       items: [['WAT-PMP-001', 1]],

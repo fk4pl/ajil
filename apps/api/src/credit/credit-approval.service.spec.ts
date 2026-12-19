@@ -30,8 +30,8 @@ class FakeAccounts implements CreditAccountRepository {
     this.locked.push(workshopId);
     return this.account;
   }
-  async findLimitHistory() {
-    return [];
+  async findAll() {
+    return this.account ? [this.account] : [];
   }
 }
 
@@ -41,7 +41,13 @@ class FakePolicies implements CreditPolicyRepository {
     return this.policy;
   }
   async findAll() {
-    return this.policy ? [this.policy] : [];
+    return this.policy ? [{ ...this.policy, createdBy: { name: 'Admin' } }] : [];
+  }
+  async findLatest() {
+    return this.policy;
+  }
+  async create(): Promise<never> {
+    throw new Error('not used');
   }
 }
 

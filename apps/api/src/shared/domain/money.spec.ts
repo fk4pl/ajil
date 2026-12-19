@@ -94,6 +94,22 @@ describe('Money', () => {
       expect(Money.fromKurus(-5).toString()).toBe('-0.05');
     });
 
+    it('formats for display in Turkish style with thousands dots and a decimal comma', () => {
+      expect(Money.fromKurus(943000).format()).toBe('₺9.430,00');
+      expect(Money.fromKurus(123456789).format()).toBe('₺1.234.567,89');
+      expect(Money.fromKurus(99950).format()).toBe('₺999,50');
+      expect(Money.fromKurus(-123450).format()).toBe('-₺1.234,50');
+      expect(Money.fromKurus(5).format()).toBe('₺0,05');
+      expect(Money.ZERO.format()).toBe('₺0,00');
+    });
+
+    it('formats the same text as Intl tr-TR currency, which the web UI uses', () => {
+      const intl = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+      for (const kurus of [0, 5, 99950, 943000, 100000000, -123450]) {
+        expect(Money.fromKurus(kurus).format()).toBe(intl.format(kurus / 100));
+      }
+    });
+
     it('serialises to JSON as integer kuruş', () => {
       expect(JSON.stringify({ amount: Money.fromKurus(990) })).toBe('{"amount":990}');
     });

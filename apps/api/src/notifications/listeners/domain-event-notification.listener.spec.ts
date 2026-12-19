@@ -31,7 +31,7 @@ describe('DomainEventNotificationListener (Observer)', () => {
       {
         workshopId: 'w1',
         type: NotificationType.ORDER_APPROVED,
-        message: 'Your order abcdef12 (1250.50 TRY) was approved.',
+        message: 'Your order abcdef12 (₺1.250,50) was approved.',
       },
     ]);
   });
@@ -59,7 +59,7 @@ describe('DomainEventNotificationListener (Observer)', () => {
     expect(sent[0]).toEqual({
       workshopId: 'w1',
       type: NotificationType.INVOICE_ISSUED,
-      message: 'Invoice INV-00042 (500.00 TRY) was issued, due on 2027-01-15.',
+      message: 'Invoice INV-00042 (₺500,00) was issued, due on 2027-01-15.',
       relatedInvoiceId: 'inv-1',
     });
   });
@@ -70,7 +70,7 @@ describe('DomainEventNotificationListener (Observer)', () => {
       {
         workshopId: 'w1',
         type: NotificationType.PAYMENT_RECORDED,
-        message: 'Your payment of 2500.00 TRY was recorded.',
+        message: 'Your payment of ₺2.500,00 was recorded.',
       },
     ]);
   });
@@ -80,7 +80,7 @@ describe('DomainEventNotificationListener (Observer)', () => {
       new PaymentRecordedEvent('s1', 'w1', 'pay-1', 400_000, 60_000),
     );
     expect(sent[0].message).toBe(
-      'Your payment of 4000.00 TRY was recorded. 600.00 TRY was kept as credit on your account.',
+      'Your payment of ₺4.000,00 was recorded. ₺600,00 was kept as credit on your account.',
     );
   });
 
@@ -109,8 +109,8 @@ describe('DomainEventNotificationListener (Observer)', () => {
       workshopId: 'w1',
       type: NotificationType.RETURN_UPDATED,
       message:
-        'Your return abcdef12 for invoice INV-00007 was received and 1450.00 TRY was credited.' +
-        ' 450.00 TRY was kept as credit on your account.',
+        'Your return abcdef12 for invoice INV-00007 was received and ₺1.450,00 was credited.' +
+        ' ₺450,00 was kept as credit on your account.',
       relatedInvoiceId: 'inv-1',
     });
   });
