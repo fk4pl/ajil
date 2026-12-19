@@ -4,6 +4,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
+import { validateEnv } from './common/config/env.validation';
 import { CatalogModule } from './catalog/catalog.module';
 import { CreditModule } from './credit/credit.module';
 import { InvoicingModule } from './invoicing/invoicing.module';
@@ -19,7 +20,7 @@ import { AuditModule } from './shared/audit/audit.module';
 @Module({
   imports: [
     // Infrastructure
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     EventEmitterModule.forRoot(),
     ScheduleModule.forRoot(),
     // Rate limiting is applied only where @UseGuards(ThrottlerGuard) is used (login).
