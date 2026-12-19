@@ -58,11 +58,13 @@ npm run db:seed
 |----------|---------|---------|
 | `DATABASE_URL` | `postgresql://ajil:ajil@localhost:5432/ajil?schema=public` | Development database |
 | `JWT_SECRET` | long random string | Signs the login tokens. Keep it secret. |
-| `JWT_EXPIRES_IN` | `8h` | How long a login lasts |
+| `JWT_EXPIRES_IN` | `8h` | How long a login lasts (`30m`, `8h`, `1d` or seconds). The login cookie expires at the same time as the token |
+| `NODE_ENV` | `production` | Optional. In production the login cookie is sent only over HTTPS (`Secure`) and the server refuses to start with a `JWT_SECRET` shorter than 32 characters or equal to the example value |
 | `PORT` | `3000` | API port |
 | `WEB_ORIGIN` | `http://localhost:5173` | Allowed browser origin (CORS) |
 
-`apps/api/.env.test` has the same variables but must point to the `ajil_test` database:
+The server checks these settings at start-up and stops with a clear message if one is missing
+or invalid. `apps/api/.env.test` has the same variables but must point to the `ajil_test` database:
 integration tests refuse to run otherwise, because they reset that database.
 Only the `.example` files are committed; the real `.env` files are ignored by Git.
 

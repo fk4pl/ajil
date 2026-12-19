@@ -4,12 +4,11 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { CookieOptions, Response } from 'express';
 import { AUTH_COOKIE } from '../common/auth/auth-user';
 import type { AuthUser } from '../common/auth/auth-user';
+import { DEFAULT_TOKEN_LIFETIME, tokenLifetimeMs } from '../common/auth/token-lifetime';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
-
-const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000;
 
 @Controller('auth')
 export class AuthController {
@@ -45,14 +44,18 @@ export class AuthController {
     return { user: await this.auth.me(user.id) };
   }
 
-  /** httpOnly: JavaScript cannot read the token (XSS protection); sameSite: CSRF protection. */
+  /**
+   * httpOnly: JavaScript cannot read the token (XSS protection); sameSite: CSRF protection.
+   * The cookie lives exactly as long as the JWT inside it (JWT_EXPIRES_IN).
+   */
   private cookieOptions(): CookieOptions {
+    const lifetime = this.config.get<string>('JWT_EXPIRES_IN', DEFAULT_TOKEN_LIFETIME);
     return {
       httpOnly: true,
       sameSite: 'lax',
       secure: this.config.get('NODE_ENV') === 'production',
       path: '/',
-      maxAge: EIGHT_HOURS_MS,
+      maxAge: tokenLifetimeMs(lifetime) ?? undefined,
     };
   }
 }
