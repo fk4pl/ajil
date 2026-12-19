@@ -6,8 +6,8 @@ import type { LedgerEntryDraft } from '../domain/ledger-entry-draft';
 import { LedgerEntryRepository } from './ledger-entry.repository';
 
 /**
- * Added in Phase 1 because the credit check needs the ledger balance.
- * Phase 2 (ledger owner) builds the rest of the module on top of it.
+ * Ledger entries in PostgreSQL. Only appends and reads: a database trigger
+ * refuses UPDATE and DELETE. The credit check reads the balance from here.
  */
 @Injectable()
 export class PrismaLedgerEntryRepository implements LedgerEntryRepository {

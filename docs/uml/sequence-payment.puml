@@ -1,5 +1,5 @@
 @startuml sequence-payment
-title Ajil – Payment recording with FIFO allocation (Phase 3, checked against the code in Phase 6)
+title Ajil – Payment recording with FIFO allocation
 autonumber
 actor "Supplier staff" as Staff
 participant "PaymentsController" as C

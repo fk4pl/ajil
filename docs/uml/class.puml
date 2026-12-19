@@ -1,6 +1,6 @@
 @startuml class
 title Ajil – Class diagram (domain and pattern classes)
-' Domain and pattern classes of Phases 0-6. Checked against apps/api/src in Phase 6.
+' Domain and pattern classes, checked against apps/api/src.
 skinparam classAttributeIconSize 0
 hide empty members
 

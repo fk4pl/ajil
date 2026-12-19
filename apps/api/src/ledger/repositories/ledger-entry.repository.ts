@@ -1,5 +1,4 @@
 // Pattern: Repository, see docs/DESIGN.md
-// Owner: Phase 2 (ledger).
 //
 // The ledger is append-only: this interface deliberately has no update or
 // delete method, and the database trigger rejects them anyway.

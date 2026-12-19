@@ -5,8 +5,8 @@ import { TransactionClient } from '../../shared/persistence/transaction-runner';
 import { NotificationRepository, WorkshopNotification } from './notification.repository';
 
 /**
- * Phase 2 added createForWorkshopUsers for the domain event listeners;
- * Phase 5 added the dedupKey handling used by the daily reminders.
+ * createForWorkshopUsers serves the domain event listeners; the dedupKey
+ * handling stops the daily reminders from creating duplicates.
  */
 @Injectable()
 export class PrismaNotificationRepository implements NotificationRepository {

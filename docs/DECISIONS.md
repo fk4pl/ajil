@@ -117,7 +117,7 @@ All other libraries are the ones listed in the technology section of the project
 
 ### D-21: Phase 1 implemented the ledger balance and invoice queries
 - **What:** `PrismaLedgerEntryRepository` and `PrismaInvoiceRepository` were written in Phase 1 for the existing Phase 0 interfaces, because the credit check needs the ledger balance and overdue invoices. The invoice open amount for the overdue rule is calculated in `credit/domain/overdue.ts`.
-- **Why:** The credit check must use real data from the start; the classes are small and follow the Phase 0 interfaces, so the Phase 2 owner can extend them. Agreed in the team before the change.
+- **Why:** The credit check must use real data from the start; the classes are small and follow the shared repository interfaces, so the invoicing and ledger work can extend them.
 - **Alternative:** A separate read-only query inside the credit module (no change to other modules, but duplicate data access).
 
 ### D-22: The cart is kept in the browser
@@ -144,7 +144,7 @@ All other libraries are the ones listed in the technology section of the project
 
 ### D-26: Phase 2 added the first notification listener
 - **What:** `DomainEventNotificationListener` (notifications module) reacts to `OrderApproved`, `OrderRejected` and `InvoiceIssued`. Phase 2 also implemented `PrismaNotificationRepository` for the Phase 0 interface and added `createForWorkshopUsers`. The notification screen, read status and the daily reminder job stay in Phase 5. Agreed in the team before the change.
-- **Why:** The Observer pattern needs a real observer to be demonstrable; the events of Phases 1 and 2 already existed but nobody listened. The listener is small and the Phase 5 owner builds on it.
+- **Why:** The Observer pattern needs a real observer to be demonstrable; the events of Phases 1 and 2 already existed but nobody listened. The listener is small and the reminder notifications build on it.
 - **Alternative:** An audit-log listener only (the audit log is already written inside the transaction, see D-20, so it would duplicate records), or waiting for Phase 5 (the pattern would only exist on paper until then).
 
 ### D-27: The delivery waits for its listeners; the approval does not

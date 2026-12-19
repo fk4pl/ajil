@@ -1,6 +1,6 @@
 @startuml er
 title Ajil – Entity-relationship diagram
-' Written by hand from apps/api/prisma/schema.prisma (checked field by field in Phase 6). Amounts are Int (kuruş).
+' Written by hand from apps/api/prisma/schema.prisma (checked field by field). Amounts are Int (kuruş).
 hide circle
 skinparam linetype ortho
 
