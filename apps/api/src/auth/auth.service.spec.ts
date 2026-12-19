@@ -41,7 +41,11 @@ describe('AuthService', () => {
   const jwt = new JwtService({ secret: 'test-secret' });
 
   beforeEach(() => {
-    service = new AuthService(new FakeUserRepository([workshopUser]), new FakePasswordHasher(), jwt);
+    service = new AuthService(
+      new FakeUserRepository([workshopUser]),
+      new FakePasswordHasher(),
+      jwt,
+    );
   });
 
   it('logs in with correct credentials and returns a token with the role and workshop', async () => {

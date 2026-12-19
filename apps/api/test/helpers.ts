@@ -29,7 +29,10 @@ export async function loginAs(
   app: INestApplication,
   user: { email: string; password: string },
 ): Promise<string[]> {
-  const response = await request(app.getHttpServer()).post('/api/auth/login').send(user).expect(200);
+  const response = await request(app.getHttpServer())
+    .post('/api/auth/login')
+    .send(user)
+    .expect(200);
   const cookies = response.headers['set-cookie'];
   return Array.isArray(cookies) ? cookies : [cookies];
 }

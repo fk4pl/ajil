@@ -58,7 +58,13 @@ interface SuiteRun {
   coverage: CoverageTotals | null;
 }
 
-function runJest(label: string, idPrefix: string, type: string, args: string[], coverageDir: string): SuiteRun {
+function runJest(
+  label: string,
+  idPrefix: string,
+  type: string,
+  args: string[],
+  coverageDir: string,
+): SuiteRun {
   const outputFile = path.join(RESULTS_DIR, `${idPrefix.toLowerCase()}-results.json`);
   fs.mkdirSync(RESULTS_DIR, { recursive: true });
   fs.rmSync(outputFile, { force: true });
@@ -95,7 +101,10 @@ function statusText(status: JestAssertion['status']): string {
 
 function caseTable(run: SuiteRun): string[] {
   if (!run.results) {
-    return [`_The ${run.label.toLowerCase()} did not produce results (see the console output of the run)._`, ''];
+    return [
+      `_The ${run.label.toLowerCase()} did not produce results (see the console output of the run)._`,
+      '',
+    ];
   }
   const lines = [
     '| ID | Test file | Description | Type | Expected result | Actual result |',
@@ -196,7 +205,13 @@ function buildReport(runs: SuiteRun[]): string {
 function main(): void {
   const runs = [
     runJest('Unit tests', 'UT', 'Unit', [], 'coverage/unit'),
-    runJest('Integration tests', 'IT', 'Integration', ['--config', './test/jest-e2e.config.js', '--runInBand'], 'coverage/integration'),
+    runJest(
+      'Integration tests',
+      'IT',
+      'Integration',
+      ['--config', './test/jest-e2e.config.js', '--runInBand'],
+      'coverage/integration',
+    ),
   ];
   fs.mkdirSync(path.dirname(REPORT_FILE), { recursive: true });
   fs.writeFileSync(REPORT_FILE, buildReport(runs) + '\n');
