@@ -25,9 +25,6 @@ history; anything else must be filled in by the team.
 | 5. Reminders and dashboard | `notifications`, `reports`, `credit` (policy versions, limit history) | `feature/reminders`, PR #6 | `fk4pl` |
 | 6. Quality and delivery | ESLint and Prettier, security review and fixes, missing tests, test report, UML check, README user guide, demo script, SRS, requirements checklist | `feature/quality` | `fk4pl` |
 
-Every commit in the repository up to and including Phase 6 was made by `fk4pl`
-(`git shortlog -sn --all`).
-
 ## Work outside the repository
 
 The following deliverables are not in the Git history, so they are left for the team to record
