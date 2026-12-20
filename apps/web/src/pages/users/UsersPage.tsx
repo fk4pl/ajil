@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoney, parseLiraToKurus } from '../../api/money';
 import { usersApi } from './usersApi';
+import { formatDate } from '../../format/date';
 
 const ROLE_LABEL = {
   SUPPLIER_ADMIN: 'Supplier admin',
@@ -44,7 +45,7 @@ export function UsersPage() {
                 <td className="p-2">{u.email}</td>
                 <td className="p-2">{ROLE_LABEL[u.role]}</td>
                 <td className="p-2">{u.workshopName ?? '–'}</td>
-                <td className="p-2">{new Date(u.createdAt).toLocaleDateString()}</td>
+                <td className="p-2">{formatDate(u.createdAt)}</td>
               </tr>
             ))}
           </tbody>

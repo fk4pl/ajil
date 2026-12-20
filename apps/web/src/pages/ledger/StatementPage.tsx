@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { formatMoney } from '../../api/money';
 import { reportsApi } from '../reports/reportsApi';
 import { ledgerApi, Statement } from './ledgerApi';
+import { formatDate } from '../../format/date';
 
 /** Shows an amount, or nothing for zero, so debit and credit columns stay readable. */
 const amountOrBlank = (kurus: number) => (kurus === 0 ? '' : formatMoney(kurus));
@@ -74,7 +75,7 @@ function StatementView({ data, favourText }: { data: Statement; favourText: stri
           <tbody>
             {data.rows.map((row) => (
               <tr key={row.entryId} className="border-t border-slate-100">
-                <td className="px-3 py-1.5">{new Date(row.date).toLocaleDateString()}</td>
+                <td className="px-3 py-1.5">{formatDate(row.date)}</td>
                 <td>{row.description}</td>
                 <td className="text-right">{amountOrBlank(row.debit)}</td>
                 <td className="text-right">{amountOrBlank(row.credit)}</td>
