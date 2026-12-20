@@ -9,8 +9,17 @@
 
 const EMPTY = '-';
 
+// A plain calendar date such as "2026-12-19" (the dashboard's business date).
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 function toValidDate(value: string | Date | null | undefined): Date | null {
   if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'string') {
+    // new Date("2026-12-19") would read it as UTC midnight, which is the day before
+    // in time zones west of UTC; read it as a local calendar date instead.
+    const parts = DATE_ONLY.exec(value);
+    if (parts) value = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+  }
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
