@@ -1,5 +1,6 @@
 import { formatMoney } from '../../api/money';
 import { CreditCheckSnapshot, Order, OrderStatus } from './ordersApi';
+import { formatDateTime } from '../../format/date';
 
 const STATUS_STYLE: Record<OrderStatus, string> = {
   PENDING_APPROVAL: 'bg-amber-100 text-amber-800',
@@ -64,7 +65,7 @@ export function CreditCheckDetails({ snapshot }: { snapshot: CreditCheckSnapshot
       </ul>
       <p className="mt-2 text-xs text-slate-500">
         Policy version {snapshot.policyVersion}
-        {snapshot.checkedAt ? `, checked ${new Date(snapshot.checkedAt).toLocaleString()}` : ''}
+        {snapshot.checkedAt ? `, checked ${formatDateTime(snapshot.checkedAt)}` : ''}
       </p>
     </div>
   );

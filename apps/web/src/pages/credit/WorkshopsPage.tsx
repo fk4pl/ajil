@@ -6,6 +6,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { CreditAccountTable } from '../reports/CreditAccountTable';
 import { CreditAccountOverview, reportsApi } from '../reports/reportsApi';
 import { creditApi, WorkshopStatus } from './creditApi';
+import { formatDateTime } from '../../format/date';
 
 /**
  * Supplier screen: every workshop's limit, payment term, exposure and
@@ -178,7 +179,7 @@ function LimitPanel({ account, canEdit }: { account: CreditAccountOverview; canE
             <tbody>
               {history.data.map((h) => (
                 <tr key={h.id} className="border-b">
-                  <td className="p-2">{new Date(h.changedAt).toLocaleString()}</td>
+                  <td className="p-2">{formatDateTime(h.changedAt)}</td>
                   <td className="p-2 text-right">{formatMoney(h.oldLimit)}</td>
                   <td className="p-2 text-right">{formatMoney(h.newLimit)}</td>
                   <td className="p-2 text-right">

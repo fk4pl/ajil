@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { formatMoney } from '../../api/money';
 import { useAuth } from '../../auth/AuthContext';
+import { formatDate } from '../../format/date';
 import { CreditAccountTable } from './CreditAccountTable';
 import { reportsApi } from './reportsApi';
 
@@ -54,7 +55,9 @@ export function DashboardPage() {
               <CreditAccountTable accounts={d.workshopsNearLimit} />
             )}
           </div>
-          <p className="text-xs text-slate-400">Figures for {d.date} (Europe/Istanbul).</p>
+          <p className="text-xs text-slate-400">
+            Figures for {formatDate(d.date)} (Europe/Istanbul).
+          </p>
         </>
       )}
     </section>

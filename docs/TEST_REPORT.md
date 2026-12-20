@@ -1,6 +1,6 @@
 # Test Report
 
-> Generated automatically by `npm run test:report` on 2026-12-19T20:18:26.907Z.
+> Generated automatically by `npm run test:report` on 2026-12-20T10:14:34.717Z.
 > Do not edit by hand: every row below comes from the JSON output of a real Jest run.
 
 ## Test strategy
@@ -23,7 +23,7 @@
 |-------|---------|-------|--------|--------|---------|
 | Unit tests | `jest --coverage` | 338 | 338 | 0 | 0 |
 | Integration tests | `jest --config ./test/jest-e2e.config.js --runInBand --coverage` | 177 | 177 | 0 | 0 |
-| Web unit tests | `node --test --experimental-test-coverage 'src/**/*.test.ts'` | 20 | 20 | 0 | 0 |
+| Web unit tests | `node --test --experimental-test-coverage 'src/**/*.test.ts'` | 31 | 31 | 0 | 0 |
 
 ## Coverage summary
 
@@ -31,7 +31,7 @@
 |-------|------------|----------|-----------|-------|
 | Unit tests | 73.6% | 45.8% | 67.6% | 75.0% |
 | Integration tests | 93.3% | 72.4% | 92.3% | 93.9% |
-| Web unit tests | n/a | 100.0% | 90.0% | 100.0% |
+| Web unit tests | n/a | 100.0% | 92.9% | 100.0% |
 
 ## Required scenarios
 
@@ -609,4 +609,15 @@ only if every listed test ran and passed in this run.
 | WT-018 | `src/api/money.test.ts` | formatMoney › keeps the minus sign of a credit balance (advance) | Unit (web) | Test passes | Passed |
 | WT-019 | `src/api/money.test.ts` | kurusToLiraText › turns kuruş into an editable amount that parseLiraToKurus reads back | Unit (web) | Test passes | Passed |
 | WT-020 | `src/api/money.test.ts` | kurusToLiraText › writes whole lira with two zero decimals | Unit (web) | Test passes | Passed |
+| WT-021 | `src/format/date.test.ts` | formatDate › shows a date as DD.MM.YYYY | Unit (web) | Test passes | Passed |
+| WT-022 | `src/format/date.test.ts` | formatDate › pads single-digit days and months with a zero | Unit (web) | Test passes | Passed |
+| WT-023 | `src/format/date.test.ts` | formatDate › accepts an ISO string from the API | Unit (web) | Test passes | Passed |
+| WT-024 | `src/format/date.test.ts` | formatDate › reads a plain YYYY-MM-DD date as that calendar day in any time zone | Unit (web) | Test passes | Passed |
+| WT-025 | `src/format/date.test.ts` | formatDate › returns "-" for an invalid date string | Unit (web) | Test passes | Passed |
+| WT-026 | `src/format/date.test.ts` | formatDate › returns "-" for an empty value | Unit (web) | Test passes | Passed |
+| WT-027 | `src/format/date.test.ts` | formatDateTime › shows a date-time as DD.MM.YYYY HH:mm | Unit (web) | Test passes | Passed |
+| WT-028 | `src/format/date.test.ts` | formatDateTime › pads hours and minutes with a zero | Unit (web) | Test passes | Passed |
+| WT-029 | `src/format/date.test.ts` | formatDateTime › uses the 24-hour clock and shows midnight as 00:00 | Unit (web) | Test passes | Passed |
+| WT-030 | `src/format/date.test.ts` | formatDateTime › accepts an ISO string from the API | Unit (web) | Test passes | Passed |
+| WT-031 | `src/format/date.test.ts` | formatDateTime › returns "-" for an invalid or empty value | Unit (web) | Test passes | Passed |
 

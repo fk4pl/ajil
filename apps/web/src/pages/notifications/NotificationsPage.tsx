@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Notification, NotificationType, notificationsApi } from './notificationsApi';
+import { formatDateTime } from '../../format/date';
 
 const LABELS: Record<NotificationType, { text: string; className: string }> = {
   INVOICE_DUE_SOON: { text: 'Due soon', className: 'bg-amber-100 text-amber-800' },
@@ -60,7 +61,7 @@ function NotificationItem({ notification: n }: { notification: Notification }) {
       </span>
       <div className="flex-1">
         <p className={unread ? 'font-medium' : ''}>{n.message}</p>
-        <p className="text-xs text-slate-400">{new Date(n.createdAt).toLocaleString()}</p>
+        <p className="text-xs text-slate-400">{formatDateTime(n.createdAt)}</p>
       </div>
       {unread && (
         <button

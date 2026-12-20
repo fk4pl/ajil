@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatMoney } from '../../api/money';
-import { formatDate } from '../invoicing/InvoiceParts';
+import { formatDate } from '../../format/date';
 import type { Return, ReturnStatus } from './returnsApi';
 
 const STATUS_STYLE: Record<ReturnStatus, string> = {

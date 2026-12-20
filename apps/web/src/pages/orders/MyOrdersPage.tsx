@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoney } from '../../api/money';
 import { OrderLines, StatusBadge } from './OrderParts';
 import { Order, ordersApi } from './ordersApi';
+import { formatDateTime } from '../../format/date';
 
 /** Workshop screen: own orders with their status; pending orders can be cancelled. */
 export function MyOrdersPage() {
@@ -37,9 +38,7 @@ function OrderCard({ order }: { order: Order }) {
       <header className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <StatusBadge status={order.status} />
-          <span className="text-sm text-slate-500">
-            {new Date(order.createdAt).toLocaleString()}
-          </span>
+          <span className="text-sm text-slate-500">{formatDateTime(order.createdAt)}</span>
         </div>
         <span className="font-semibold">{formatMoney(order.totalAmount)}</span>
       </header>
