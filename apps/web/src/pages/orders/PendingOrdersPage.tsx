@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoney } from '../../api/money';
 import { CreditCheckDetails, OrderLines, StatusBadge } from './OrderParts';
 import { Order, OrderStatus, ordersApi } from './ordersApi';
+import { formatDateTime } from '../../format/date';
 
 const FILTERS: { label: string; status?: OrderStatus }[] = [
   { label: 'Pending', status: 'PENDING_APPROVAL' },
@@ -126,9 +127,7 @@ function SupplierOrderCard({
         <div className="flex items-center gap-3">
           <StatusBadge status={order.status} />
           <span className="font-medium">{order.workshopName}</span>
-          <span className="text-sm text-slate-500">
-            {new Date(order.createdAt).toLocaleString()}
-          </span>
+          <span className="text-sm text-slate-500">{formatDateTime(order.createdAt)}</span>
         </div>
         <span className="font-semibold">{formatMoney(order.totalAmount)}</span>
       </header>

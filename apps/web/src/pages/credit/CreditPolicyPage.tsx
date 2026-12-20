@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
 import { creditApi } from './creditApi';
+import { formatDateTime } from '../../format/date';
 
 /**
  * Supplier screen: the credit policy versions. A change is saved as a new
@@ -40,7 +41,7 @@ export function CreditPolicyPage() {
                     </span>
                   )}
                 </td>
-                <td className="p-2">{new Date(p.effectiveFrom).toLocaleString()}</td>
+                <td className="p-2">{formatDateTime(p.effectiveFrom)}</td>
                 <td className="p-2 text-right">{p.defaultPaymentTermDays}</td>
                 <td className="p-2 text-right">{p.maxOverdueDaysBeforeHold}</td>
                 <td className="p-2 text-right">{p.dueSoonReminderDays}</td>

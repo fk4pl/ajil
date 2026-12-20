@@ -5,6 +5,7 @@ import { OrderLines } from '../orders/OrderParts';
 import { Order, ordersApi } from '../orders/ordersApi';
 import { InvoiceTable } from './InvoiceParts';
 import { invoicingApi } from './invoicingApi';
+import { formatDateTime } from '../../format/date';
 
 /**
  * Supplier screen: approved orders waiting for delivery. Recording the
@@ -64,7 +65,7 @@ function DeliveryCard({ order }: { order: Order }) {
         <div className="flex items-center gap-3">
           <span className="font-medium">{order.workshopName}</span>
           <span className="text-sm text-slate-500">
-            Approved {order.decidedAt ? new Date(order.decidedAt).toLocaleString() : ''}
+            Approved {order.decidedAt ? formatDateTime(order.decidedAt) : ''}
           </span>
         </div>
         <span className="font-semibold">{formatMoney(order.totalAmount)}</span>

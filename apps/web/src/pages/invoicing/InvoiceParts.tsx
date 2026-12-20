@@ -1,4 +1,5 @@
 import { formatMoney } from '../../api/money';
+import { formatDate } from '../../format/date';
 import { Invoice, InvoiceStatus } from './invoicingApi';
 
 const STATUS_STYLE: Record<InvoiceStatus, string> = {
@@ -18,10 +19,6 @@ export function InvoiceStatusBadge({ invoice }: { invoice: Invoice }) {
       {label}
     </span>
   );
-}
-
-export function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString();
 }
 
 /** One row per invoice; clicking "Lines" shows the invoiced products. */

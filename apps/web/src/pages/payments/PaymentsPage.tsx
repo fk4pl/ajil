@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoney, parseLiraToKurus } from '../../api/money';
-import { InvoiceTable, formatDate } from '../invoicing/InvoiceParts';
+import { formatDate } from '../../format/date';
+import { InvoiceTable } from '../invoicing/InvoiceParts';
 import { PAYMENT_METHODS, Payment, PaymentMethod, paymentsApi } from './paymentsApi';
 
 /**
