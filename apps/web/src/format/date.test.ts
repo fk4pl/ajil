@@ -18,6 +18,10 @@ describe('formatDate', () => {
     assert.equal(formatDate(iso), '04.07.2026');
   });
 
+  it('reads a plain YYYY-MM-DD date as that calendar day in any time zone', () => {
+    assert.equal(formatDate('2026-12-19'), '19.12.2026');
+  });
+
   it('returns "-" for an invalid date string', () => {
     assert.equal(formatDate('not a date'), '-');
   });
