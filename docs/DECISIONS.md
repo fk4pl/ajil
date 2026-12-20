@@ -117,7 +117,7 @@ All other libraries are the ones listed in the technology section of the project
 
 ### D-21: Phase 1 implemented the ledger balance and invoice queries
 - **What:** `PrismaLedgerEntryRepository` and `PrismaInvoiceRepository` were written in Phase 1 for the existing Phase 0 interfaces, because the credit check needs the ledger balance and overdue invoices. The invoice open amount for the overdue rule is calculated in `credit/domain/overdue.ts`.
-- **Why:** The credit check must use real data from the start; the classes are small and follow the Phase 0 interfaces, so the Phase 2 owner can extend them. Agreed in the team before the change.
+- **Why:** The credit check must use real data from the start; the classes are small and follow the shared repository interfaces, so the invoicing and ledger work can extend them.
 - **Alternative:** A separate read-only query inside the credit module (no change to other modules, but duplicate data access).
 
 ### D-22: The cart is kept in the browser
@@ -144,7 +144,7 @@ All other libraries are the ones listed in the technology section of the project
 
 ### D-26: Phase 2 added the first notification listener
 - **What:** `DomainEventNotificationListener` (notifications module) reacts to `OrderApproved`, `OrderRejected` and `InvoiceIssued`. Phase 2 also implemented `PrismaNotificationRepository` for the Phase 0 interface and added `createForWorkshopUsers`. The notification screen, read status and the daily reminder job stay in Phase 5. Agreed in the team before the change.
-- **Why:** The Observer pattern needs a real observer to be demonstrable; the events of Phases 1 and 2 already existed but nobody listened. The listener is small and the Phase 5 owner builds on it.
+- **Why:** The Observer pattern needs a real observer to be demonstrable; the events of Phases 1 and 2 already existed but nobody listened. The listener is small and the reminder notifications build on it.
 - **Alternative:** An audit-log listener only (the audit log is already written inside the transaction, see D-20, so it would duplicate records), or waiting for Phase 5 (the pattern would only exist on paper until then).
 
 ### D-27: The delivery waits for its listeners; the approval does not
@@ -152,9 +152,9 @@ All other libraries are the ones listed in the technology section of the project
 - **Why:** With `emitAsync` the workshop's notification exists when the response is sent, which makes the behaviour predictable and testable. Because the listener never throws, waiting cannot turn a saved delivery into an error. The approval was left unchanged to keep the Phase 1 code stable.
 - **Alternative:** `emit` everywhere (the integration test would have to poll, as the approval notification test does) or a message queue (far too much for this project).
 
-### D-28: Corrections are possible in the factory, but there is no reversal endpoint yet
-- **What:** `LedgerEntryFactory.reversal()` creates a `REVERSAL` entry with the opposite sign and `reversesEntryId`, and is unit-tested. No API calls it yet.
-- **Why:** A reversal only makes sense together with the business document it corrects (a bounced payment, a wrong return), and those use cases belong to Phases 3 and 4. Reversing a single entry without changing the invoice or payment would make the invoice open amount and the balance disagree.
+### D-28: Corrections are possible in the factory, but there is no reversal endpoint
+- **What:** `LedgerEntryFactory.reversal()` creates a `REVERSAL` entry with the opposite sign and `reversesEntryId`, and is unit-tested. No API calls it: the delivered system has no use case for correcting a recorded invoice, payment or return (see also D-33).
+- **Why:** A reversal only makes sense together with the business document it corrects (a bounced payment, a wrong return): the payment's allocations or the return's credit allocations would have to be undone in the same transaction. Reversing a single entry without changing the invoice or payment would make the invoice open amount and the balance disagree. A correction use case was left out of the project scope; the factory method shows how it would book the entry, and the append-only trigger guarantees that a correction can only ever be a new entry.
 - **Alternative:** A generic admin "reverse entry" endpoint now (easy to add, but easy to misuse).
 
 ### D-29: An invoice's open amount never goes below zero
@@ -256,10 +256,60 @@ All other libraries are the ones listed in the technology section of the project
 
 ### D-47: Web unit tests use Node's built-in test runner
 - **What:** `apps/web/src/**/*.test.ts` files run with `node --test` (`npm run test:web`, also part of `npm test`). Node strips the TypeScript types itself; the test files are excluded from the web `tsconfig.json`.
-- **Why:** The web app had no tests and the only one needed now is for a pure function. Node 22+ ships a test runner, so no new library is needed. These results are not yet in `docs/TEST_REPORT.md`, which is generated from the API Jest output.
+- **Why:** The web app had no tests and the only one needed now is for a pure function. Node 22+ ships a test runner, so no new library is needed. Since Phase 6, `npm run test:report` runs them too: a small reporter (`apps/web/scripts/json-reporter.mjs`) writes their results in the `jest --json` shape, and their coverage comes from the runner's lcov output.
 - **Alternative:** Vitest (the usual choice with Vite, worth adding if component tests are written later) or running web files through the API Jest setup (mixes the two apps' configurations).
 
 ### D-48: Notification amounts use `Money.format()`
 - **What:** `Money.format()` returns the Turkish display text such as "₺9.430,00", built from the integer digits. Every notification message uses it (reminders, order, invoice, payment and return notifications), and so does the `CreditLimitRule` message, which becomes the rejection reason a workshop sees. Rejection reasons already stored on past orders keep their old text. A unit test checks that it matches `Intl.NumberFormat('tr-TR', { currency: 'TRY' })`, which the web UI uses.
 - **Why:** Notification messages are stored text and shown as is, so the server must format them the same way as the rest of the UI. `toString()` ("9430.00") stays for logs and audit data.
 - **Alternative:** Store the amount separately and format it in the browser (a schema change) or use `Intl` on the server (same output, but goes through a floating-point division).
+
+### D-49: One ESLint and Prettier setup at the repository root
+- **What:** `eslint.config.mjs` (flat config: `@eslint/js` and `typescript-eslint` recommended rules, `react-hooks` rules for `apps/web`, `eslint-config-prettier` last) and `.prettierrc.json` live at the root, with `npm run lint`, `lint:fix`, `format` and `format:check`. Prettier formats code and JSON; Markdown is ignored (`.prettierignore`), along with generated files and migrations.
+- **Why:** One configuration for both apps, so every member's code looks the same and reviews show only real changes. `eslint-config-prettier` turns off the style rules that would fight Prettier. Markdown is left out because Prettier pads every table cell, so a one-word change to a document would show up as a rewrite of the whole table.
+- **Alternative:** A separate config per app (the NestJS and Vite templates each come with one; the two would drift apart) or type-aware linting (`recommendedTypeChecked`, which finds more but is slower and stricter than this project needs).
+
+### D-50: An order total that does not fit in a money column is refused in the domain
+- **What:** `Money.MAX_STORABLE_KURUS` (2,147,483,647, the PostgreSQL `integer` limit) and `Money.isStorable()`. `Order.place()` refuses an order whose total is above it with `ORDER_TOO_LARGE` (422).
+- **Why:** Found in the Phase 6 security review. Each DTO limits its own number (price, quantity, number of lines), but their product can exceed 32 bits (50 lines × 10,000 × ₺10,000,000). The database refused such an order, and the client got a 500 `INTERNAL_ERROR` instead of a clear message. The check sits in the domain because only there is the total known.
+- **Alternative:** `BigInt` columns (would change every money column and every repository mapping for amounts a parts supplier never reaches) or a lower quantity limit in the DTO (still does not bound the product of price and quantity).
+
+### D-51: Dependency audit: patched Prisma CLI dependencies, dev-only findings accepted
+- **What:** `npm audit` (Phase 6) reported 4 high-severity issues in `effect` and `deepmerge-ts`, which the Prisma CLI (`@prisma/config`) pins to old versions. Root `package.json` `overrides` now pull the patched versions (`effect` ^3.22.6, `deepmerge-ts` ^8.0.2); `prisma validate`, `generate` and `migrate status` still work. `npm audit --omit=dev` reports 0 vulnerabilities. The remaining low and moderate findings are all in development tools (Jest's coverage instrumentation, `@nestjs/cli`, ESLint, through `minimatch`), and their only fix is a major-version change.
+- **Why:** None of the remaining packages run in the deployed API or reach the browser bundle, and they only read the project's own files, so the risk is low. An override within the same major version is a small, reversible change; a forced major upgrade (`npm audit fix --force` would install Prisma 7 and move Jest and the Nest CLI) would mean migrating the ORM and test setup at the end of the project.
+- **Alternative:** `npm audit fix --force` (breaking upgrades) or ignoring the audit (the high findings had a simple patch).
+
+### D-52: Login checks a password even for an unknown email
+- **What:** `AuthService.login()` verifies the password against the user's hash or, for an unknown email, against a dummy hash made once with the same `PasswordHasher`.
+- **Why:** Found in the Phase 6 security review. The error message was already the same for both cases, but an unknown email skipped bcrypt and answered about 50–100 ms faster, so the timing still showed which emails have accounts. Now both paths do the same work.
+- **Alternative:** Leave it (the login rate limit slows the probing but does not stop it) or add a fixed delay (harder to get right than doing the same work).
+
+### D-53: The server checks its environment at start-up
+- **What:** `validateEnv()` (`apps/api/src/common/config/env.validation.ts`) is passed to `ConfigModule.forRoot({ validate })`. It stops start-up if `DATABASE_URL` or `JWT_SECRET` is missing. With `NODE_ENV=production` it also refuses a `JWT_SECRET` shorter than 32 characters or equal to one of the example values.
+- **Why:** Found in the Phase 6 security review. Anyone who knows the JWT secret can sign a token for any user and role, and the example secret is in the repository. A clear start-up error is better than a server that runs with a guessable secret. Development and tests keep working with short secrets.
+- **Alternative:** A schema library such as Joi (an extra dependency for two variables) or only a note in the README (easy to miss).
+
+### D-54: The login cookie lives exactly as long as the JWT
+- **What:** `tokenLifetimeMs()` (`apps/api/src/common/auth/token-lifetime.ts`) converts `JWT_EXPIRES_IN` ("8h", "30m", "1d" or seconds) to milliseconds. The cookie's `maxAge` and the JWT's `expiresIn` both come from that one setting, and `validateEnv()` refuses a value it cannot read. `NODE_ENV` is documented in the README and `.env.example`.
+- **Why:** Found in the Phase 6 independent review. The cookie was fixed at 8 hours while the token's lifetime came from the environment, so with `JWT_EXPIRES_IN="1h"` the browser kept sending an expired token for 7 hours and the user saw "session expired" errors instead of being logged out.
+- **Alternative:** Use the `ms` package that `jsonwebtoken` uses internally (another direct dependency for a four-unit parser) or a session cookie without `maxAge` (would ignore the configured lifetime).
+
+### D-55: Payment terms: the policy gives the default, the account keeps its own term
+- **What:** `CreditPolicy.defaultPaymentTermDays` is the term a **new** credit account starts with (used when an admin creates a workshop, D-57). Each `CreditAccount.paymentTermDays` can then be changed by an admin together with the limit and a reason (`PATCH /api/credit/accounts/:workshopId/limit` with an optional `paymentTermDays`). `CreditLimitChange` keeps the old and new term next to the old and new limit (migration `credit_terms_history`), and the change is audited. Due dates are still `deliveredAt + account.paymentTermDays` at delivery and are stored on the invoice, so changing a term never moves an existing due date. The screen label is "Default payment term for new accounts".
+- **Why:** Found in the Phase 6 independent review: the policy's term was stored and shown but nothing used it, and an account's term could only be changed in the database. Workshops negotiate their own terms, so the term belongs to the account; the policy only supplies the starting value. Keeping it in the same history as the limit means one place answers "who changed this workshop's credit terms, when and why".
+- **Alternative:** Read the term from the policy at every delivery (one term for everyone, and a policy change would silently change every workshop's next due date) or a separate history table for terms (a second history screen for what is one decision about one account).
+
+### D-56: Admins change a workshop's status with a reason; the reason lives in the audit log
+- **What:** `PATCH /api/credit/accounts/:workshopId/status` (admin) with `{ status: ACTIVE | ON_HOLD | BLOCKED, reason }`. `WorkshopStatusService` locks the workshop's credit account row (the same lock as an order approval), refuses an unchanged status (`STATUS_UNCHANGED`, 422), sets the status through a one-method `WorkshopStatusRepository` and writes a `WORKSHOP_STATUS_CHANGED` audit record with the old status, the new status and the reason. The Workshops & credit screen has a status form for admins.
+- **Why:** Found in the Phase 6 independent review: nothing could change a workshop's status, so `AccountStatusRule` could never fail in the running system. The status decides whether new orders pass the credit check, so it is changed under the same lock as approvals; orders already approved and existing invoices are left alone. The audit log already records who, when and the data of every significant action, so it is the history of status changes.
+- **Alternative:** A separate status history table with its own screen, like the terms history (more to build and explain for a change that is rare), or putting workshops on hold automatically when an invoice passes `maxOverdueDaysBeforeHold` (`OverdueInvoiceRule` already refuses those orders, so an automatic hold would only duplicate it).
+
+### D-57: User management: a new workshop is opened in one transaction
+- **What:** A new `users` module for the supplier admin (`/api/users`):
+  - `GET /` lists every user, without password hashes.
+  - `POST /staff` adds a `SUPPLIER_STAFF` user.
+  - `POST /workshops` opens a workshop. In one transaction it creates the `Workshop`, its `CreditAccount` with the first limit, the first row of the credit terms history (0 → limit) and the first `WORKSHOP` login user, and it writes `WORKSHOP_CREATED` and `USER_CREATED` audit records.
+
+  The new account's payment term is the `defaultPaymentTermDays` of the credit policy in force (D-55). A taken email (`EMAIL_TAKEN`) or tax number (`TAX_NUMBER_TAKEN`) returns 409. The service checks for these first, and the repository turns a unique-index violation from a simultaneous request into the same 409. Emails are stored in lower case, as the login reads them, and passwords are hashed with the existing `PasswordHasher` (8–72 characters, because bcrypt reads only 72 bytes). The web app has an admin-only **Users** screen. Writing goes through a separate `UserAdminRepository`, so the login's `UserRepository` stays read-only.
+- **Why:** CLAUDE.md gives user management to the admin role, and the independent review found it missing: users existed only in the seed. Opening a workshop in one transaction means a workshop can never exist without its credit account (the credit check would fail with 404) or without a login. Taking the term from the policy makes the policy's "default term for new accounts" mean something.
+- **Alternative:** Separate endpoints for the workshop, the account and the user (three calls, and a half-created workshop if one fails), self-registration for workshops (the supplier must decide on credit first) or editing and deleting users (deleting would break the `createdById` history; left out of scope, like password resets).

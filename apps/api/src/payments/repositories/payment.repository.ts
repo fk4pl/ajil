@@ -1,5 +1,4 @@
 // Pattern: Repository, see docs/DESIGN.md
-// Owner: Phase 3 (payments).
 //
 // Payments and their allocations are never changed or deleted: an advance that
 // is used later gets *new* allocation rows (addAllocations), so the history of

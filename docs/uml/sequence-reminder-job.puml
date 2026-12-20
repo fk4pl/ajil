@@ -1,5 +1,5 @@
 @startuml sequence-reminder-job
-title Ajil – Daily reminder job (Phase 5)
+title Ajil – Daily reminder job
 autonumber
 actor "Scheduler\n(@Cron 0 8 * * *,\nEurope/Istanbul)" as Cron
 actor "Supplier admin\n(demo button)" as Admin
@@ -63,6 +63,6 @@ loop for each reminder
 end
 
 S -> AL : record(REMINDER_JOB_RUN or\nREMINDER_JOB_RUN_MANUALLY, counts)
-S --> C : { date, policyVersion, dueSoonInvoices,\noverdueInvoices, notificationsCreated }
+S --> C : { date, policyVersion, dueSoonReminderDays,\ndueSoonInvoices, overdueInvoices, notificationsCreated }
 C --> Admin : 200 OK
 @enduml

@@ -12,7 +12,7 @@ import { PrismaWorkshopLookup } from './repositories/prisma-workshop-lookup.repo
 import { WORKSHOP_LOOKUP } from './repositories/workshop-lookup.repository';
 
 /**
- * Phase 3: payments. To allocate payments differently (e.g. to a chosen
+ * Payments. To allocate payments differently (e.g. to a chosen
  * invoice first), write another PaymentAllocationStrategy and change the one
  * line below; PaymentService does not change (Open/Closed).
  * PaymentService is exported for the orders module (advances on delivery);

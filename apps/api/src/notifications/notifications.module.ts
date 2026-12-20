@@ -10,8 +10,7 @@ import { NOTIFICATION_REPOSITORY } from './repositories/notification.repository'
 import { PrismaNotificationRepository } from './repositories/prisma-notification.repository';
 
 /**
- * Phase 5: notifications and the daily reminders. Phase 2 added the domain
- * event listener (Observer). The reminders read invoices (invoicing) and the
+ * Notifications, the domain event listener (Observer) and the daily reminders. The reminders read invoices (invoicing) and the
  * reminder window of the active credit policy (credit).
  */
 @Module({

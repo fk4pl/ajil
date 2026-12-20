@@ -125,6 +125,73 @@ describe('Credit policy and limits (integration)', () => {
     });
   });
 
+  describe('workshop status', () => {
+    const setStatus = (status: string, reason: string, cookie = cookies.admin) =>
+      api()
+        .patch(`/api/credit/accounts/${workshopId}/status`)
+        .set('Cookie', cookie)
+        .send({ status, reason });
+
+    it('puts a workshop ON_HOLD with a reason, so AccountStatusRule rejects its next order', async () => {
+      const response = await setStatus('ON_HOLD', 'Cheque bounced').expect(200);
+      expect(response.body).toMatchObject({
+        workshopId,
+        oldStatus: 'ACTIVE',
+        newStatus: 'ON_HOLD',
+        reason: 'Cheque bounced',
+      });
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { action: 'WORKSHOP_STATUS_CHANGED', entityId: workshopId },
+      });
+      expect(audit.data).toMatchObject({ newStatus: 'ON_HOLD', reason: 'Cheque bounced' });
+
+      try {
+        const product = await prisma.product.findFirstOrThrow({
+          where: { active: true },
+          orderBy: { unitPrice: 'asc' },
+        });
+        const order = (
+          await api()
+            .post('/api/orders')
+            .set('Cookie', cookies.garage)
+            .send({ lines: [{ productId: product.id, quantity: 1 }] })
+            .expect(201)
+        ).body;
+        const decision = await api()
+          .post(`/api/orders/${order.id}/approve`)
+          .set('Cookie', cookies.staff)
+          .expect(200);
+
+        expect(decision.body.status).toBe('REJECTED');
+        expect(decision.body.rejectionReason).toMatch(/ON_HOLD/);
+        expect(decision.body.creditCheckSnapshot.rules).toContainEqual(
+          expect.objectContaining({ rule: 'AccountStatusRule', passed: false }),
+        );
+      } finally {
+        await setStatus('ACTIVE', 'Cheque cleared').expect(200);
+      }
+    });
+
+    it('rejects setting the status the workshop already has (422)', async () => {
+      const response = await setStatus('ACTIVE', 'Already active').expect(422);
+      expect(response.body.error.code).toBe('STATUS_UNCHANGED');
+    });
+
+    it('returns 400 for an unknown status or a missing reason', async () => {
+      await setStatus('FROZEN', 'Unknown status').expect(400);
+      await api()
+        .patch(`/api/credit/accounts/${workshopId}/status`)
+        .set('Cookie', cookies.admin)
+        .send({ status: 'BLOCKED' })
+        .expect(400);
+    });
+
+    it('returns 403 when supplier staff or a workshop user tries to change the status', async () => {
+      await setStatus('BLOCKED', 'Not allowed', cookies.staff).expect(403);
+      await setStatus('BLOCKED', 'Not allowed', cookies.garage).expect(403);
+    });
+  });
+
   describe('credit limit changes', () => {
     it('changes the limit and records the old value, the reason and who changed it', async () => {
       const response = await api()
@@ -192,13 +259,43 @@ describe('Credit policy and limits (integration)', () => {
       expect(decision.body.creditCheckSnapshot.limit).toBe(1);
     });
 
-    it('rejects a change to the same limit', async () => {
+    it('rejects a change that keeps both the limit and the payment term', async () => {
       const response = await api()
         .patch(`/api/credit/accounts/${workshopId}/limit`)
         .set('Cookie', cookies.admin)
         .send({ newLimit: 1, reason: 'Same again' })
         .expect(422);
-      expect(response.body.error.code).toBe('LIMIT_UNCHANGED');
+      expect(response.body.error.code).toBe('TERMS_UNCHANGED');
+    });
+
+    it('changes the payment term with a reason and keeps the old and new term in the history', async () => {
+      await api()
+        .patch(`/api/credit/accounts/${workshopId}/limit`)
+        .set('Cookie', cookies.admin)
+        .send({ newLimit: 1, paymentTermDays: 60, reason: 'Longer term agreed' })
+        .expect(200);
+
+      const account = await prisma.creditAccount.findUniqueOrThrow({ where: { workshopId } });
+      expect(account.paymentTermDays).toBe(60);
+      const history = await api()
+        .get(`/api/credit/accounts/${workshopId}/limit-history`)
+        .set('Cookie', cookies.staff)
+        .expect(200);
+      expect(history.body[0]).toMatchObject({
+        oldLimit: 1,
+        newLimit: 1,
+        oldPaymentTermDays: 30,
+        newPaymentTermDays: 60,
+        reason: 'Longer term agreed',
+      });
+    });
+
+    it('returns 400 for a payment term outside 0–365 days', async () => {
+      await api()
+        .patch(`/api/credit/accounts/${workshopId}/limit`)
+        .set('Cookie', cookies.admin)
+        .send({ newLimit: 1, paymentTermDays: 400, reason: 'Too long' })
+        .expect(400);
     });
 
     it('returns 400 for a negative limit or a missing reason', async () => {

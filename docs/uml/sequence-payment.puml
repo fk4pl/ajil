@@ -1,5 +1,5 @@
 @startuml sequence-payment
-title Ajil – Payment recording with FIFO allocation (Phase 3)
+title Ajil – Payment recording with FIFO allocation
 autonumber
 actor "Supplier staff" as Staff
 participant "PaymentsController" as C
@@ -86,6 +86,7 @@ loop each payment with an advance while an invoice is open
 end
 note right of S : No ledger entry: the money was credited\nwhen it was received. Only invoice status changes.
 deactivate S
+OS -> OS : returnCredits.applyToOpenInvoices(workshopId, actorId, tx)\n(unused return credit, same transaction; see sequence-return)
 OS -> DB : COMMIT (invoice and advance together, or nothing)
 deactivate OS
 @enduml

@@ -1,0 +1,101 @@
+@startuml class-returns
+title Ajil – Class diagram: return lifecycle (State) and return credit
+' Part of the class diagrams; see class.puml for the overview. Checked against apps/api/src.
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "other modules" #F5F5F5 {
+  class Money
+  class DomainError
+  class InvoiceRepository
+  class LedgerEntryFactory
+  class LedgerEntryRepository
+  class CreditApprovalService
+  class TransactionRunner
+  class PaymentAllocationStrategy
+  class AllocationPlan
+  class ReturnDecidedEvent
+  class ReturnReceivedEvent
+}
+
+package "returns (State)" {
+  interface ReturnRepository {
+    + findById(id, tx?)
+    + findMany(filter)
+    + findReceivedByWorkshop(workshopId, tx?)
+    + returnedQuantities(invoiceId, tx?)
+    + create(ret: ProductReturn, tx?)
+    + save(ret, previousStatus, tx?)
+    + addCreditAllocations(returnId, allocations, tx?)
+  }
+  abstract class ReturnState <<state>> {
+    + status: ReturnStatus
+    + approve(): ReturnState
+    + reject(): ReturnState
+    + receive(): ReturnState
+    + isFinal(): boolean
+  }
+  class ReturnRequestedState
+  class ReturnApprovedState
+  class ReturnRejectedState
+  class ReturnReceivedState
+  class IllegalReturnTransitionError
+  class ProductReturn <<aggregate>> {
+    + lines: ReturnLine[]
+    + status: ReturnStatus
+    + totalAmount: Money
+    + decidedById, decidedAt, rejectionReason
+    + receivedById, receivedAt
+    + {static} request(input): ProductReturn
+    + {static} restore(data): ProductReturn
+    + approve(by, at)
+    + reject(by, reason, at)
+    + receive(by, at)
+  }
+  class "return-credit.ts" as ReturnCreditFns <<functions>> {
+    + planReturnCredit(credit, ownInvoiceId, open, strategy): AllocationPlan
+    + unusedReturnCredit(ret): Money
+  }
+  class ReturnService {
+    + request(user, dto)
+    + approve(user, id)
+    + reject(user, id, reason)
+    + receive(user, id)
+    + list(user, query)
+    + get(user, id)
+    + returnableLines(user, invoiceId)
+    - decide(user, id, change, action)
+    - loadInvoice(user, invoiceId)
+  }
+  class ReturnCreditService {
+    + allocateReceived(ret, tx): AllocationPlan
+    + applyToOpenInvoices(workshopId, actorId, tx)
+    - openInvoices(workshopId, tx)
+  }
+  ReturnState <|-- ReturnRequestedState
+  ReturnState <|-- ReturnApprovedState
+  ReturnState <|-- ReturnRejectedState
+  ReturnState <|-- ReturnReceivedState
+  ReturnState ..> IllegalReturnTransitionError : throws
+  IllegalReturnTransitionError --|> DomainError
+  ProductReturn *--> "1" ReturnState : current state
+  ProductReturn ..> Money
+  ReturnService ..> ProductReturn
+  ReturnService --> ReturnRepository : <<inject RETURN_REPOSITORY>>
+  ReturnService --> InvoiceRepository : <<inject INVOICE_REPOSITORY>>
+  ReturnService --> CreditApprovalService : lockAccount()
+  ReturnService --> LedgerEntryFactory : returnCredit()
+  ReturnService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
+  ReturnService --> ReturnCreditService
+  ReturnService --> TransactionRunner
+  ReturnService ..> ReturnDecidedEvent : publishes
+  ReturnService ..> ReturnReceivedEvent : publishes
+  ReturnCreditService ..> ReturnCreditFns
+  ReturnCreditService --> PaymentAllocationStrategy : <<inject PAYMENT_ALLOCATION_STRATEGY>>
+  ReturnCreditService --> ReturnRepository
+  ReturnCreditService --> InvoiceRepository
+  ReturnCreditFns ..> PaymentAllocationStrategy
+}
+
+@enduml

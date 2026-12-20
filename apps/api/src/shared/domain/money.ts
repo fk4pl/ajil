@@ -16,6 +16,13 @@ export class Money {
 
   static readonly ZERO = new Money(0);
 
+  /**
+   * The largest amount one database column can hold: money columns are
+   * PostgreSQL `integer` (32-bit). Inputs are checked against it so that a
+   * too-large amount is refused with a clear error instead of failing in the database.
+   */
+  static readonly MAX_STORABLE_KURUS = 2_147_483_647;
+
   /** Creates Money from an integer number of kuruş. */
   static fromKurus(kurus: number): Money {
     if (!Number.isSafeInteger(kurus)) {
@@ -40,6 +47,11 @@ export class Money {
   /** Adds up a list of amounts (ZERO for an empty list). */
   static sum(amounts: readonly Money[]): Money {
     return amounts.reduce((total, amount) => total.add(amount), Money.ZERO);
+  }
+
+  /** True if the amount fits in one money column of the database. */
+  isStorable(): boolean {
+    return Math.abs(this.kurus) <= Money.MAX_STORABLE_KURUS;
   }
 
   toKurus(): number {

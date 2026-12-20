@@ -10,10 +10,10 @@ import { ORDER_REPOSITORY } from './repositories/order.repository';
 import { PrismaOrderRepository } from './repositories/prisma-order.repository';
 
 /**
- * Phase 1: orders. Uses the product repository (catalog), the credit check
- * (credit) and, for deliveries (Phase 2), the invoicing service and the
- * payment service (Phase 3: a workshop's advance is applied to the new invoice)
- * and the return credit service (Phase 4: unused return credit, likewise).
+ * Orders. Uses the product repository (catalog), the credit check (credit)
+ * and, for deliveries, the invoicing service, the payment service (a
+ * workshop's advance is applied to the new invoice) and the return credit
+ * service (unused return credit, likewise).
  * No import cycle: neither payments nor returns imports orders.
  */
 @Module({

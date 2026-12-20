@@ -6,7 +6,7 @@ import { LEDGER_ENTRY_REPOSITORY } from './repositories/ledger-entry.repository'
 import { PrismaLedgerEntryRepository } from './repositories/prisma-ledger-entry.repository';
 
 /**
- * Phase 2: the append-only ledger. The factory and repository are exported so
+ * The append-only ledger. The factory and repository are exported so
  * that invoicing, payments and returns create entries in the same way.
  */
 @Module({

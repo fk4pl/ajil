@@ -7,7 +7,7 @@ import { ReportsController } from './reports.controller';
 import { ReportsService } from './reports.service';
 
 /**
- * Phase 5: dashboard and the credit account overview. Read-only; it combines
+ * Dashboard and the credit account overview. Read-only; it combines
  * the repositories of other modules and owns no table. It lives here, not in
  * the credit module, because exposure needs the orders module, and orders
  * already imports credit (credit -> orders would be an import cycle).

@@ -96,7 +96,7 @@ export class Order {
         lineTotal: unitPrice.multiply(quantity),
       };
     });
-    return new Order(
+    const order = new Order(
       randomUUID(),
       input.workshopId,
       input.createdById,
@@ -104,6 +104,13 @@ export class Order {
       lines,
       new PendingApprovalState(),
     );
+    if (!order.totalAmount.isStorable()) {
+      throw new DomainError(
+        'ORDER_TOO_LARGE',
+        'The order total is too large; split it into smaller orders.',
+      );
+    }
+    return order;
   }
 
   /** Rebuilds an order loaded from the database. */
@@ -176,7 +183,7 @@ export class Order {
   }
 
   /**
-   * Called when the delivery is recorded (Phase 2). The delivery date may be
+   * Called when the delivery is recorded. The delivery date may be
    * entered afterwards, but it cannot be in the future or before the approval.
    */
   markDelivered(at: Date = new Date(), now: Date = new Date()): void {

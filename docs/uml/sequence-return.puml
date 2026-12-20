@@ -1,5 +1,5 @@
 @startuml sequence-return
-title Ajil – Return request, approval and receipt (Phase 4)
+title Ajil – Return request, approval and receipt
 autonumber
 actor "Workshop user" as W
 actor "Supplier staff" as Staff
@@ -47,6 +47,8 @@ C --> W : 201 ReturnView
 Staff -> C : POST /api/returns/:id/approve (or /reject {reason})
 C -> S : approve(user, id)
 S -> RR : findById(id)
+S -> S : decide(user, id, change, RETURN_APPROVED)
+S -> RR : findById(id) (else 404)
 S -> PRET : restore(row).approve(staffId)
 note right of PRET : ReturnRequestedState.approve()\nany other state → 409
 S -> TX : run: save(ret, previousStatus) + audit RETURN_APPROVED
@@ -58,6 +60,7 @@ C --> Staff : 200
 
 Staff -> C : POST /api/returns/:id/receive
 C -> S : receive(user, id)
+S -> RR : findById(id) (else RETURN_NOT_FOUND, 404)
 S -> TX : run(work)
 activate TX
 TX -> CA : lockAccount(workshopId, tx)

@@ -10,7 +10,7 @@ export interface WorkshopSummary {
 
 /**
  * The few workshop facts the payments module needs (the workshop list belongs
- * to the credit module, Phase 5). Read-only.
+ * to the credit module). Read-only.
  */
 export interface WorkshopLookup {
   findAll(): Promise<WorkshopSummary[]>;

@@ -88,6 +88,17 @@ describe('Money', () => {
     });
   });
 
+  describe('storable range', () => {
+    it('accepts amounts up to the 32-bit database column limit, in either sign', () => {
+      expect(Money.fromKurus(Money.MAX_STORABLE_KURUS).isStorable()).toBe(true);
+      expect(Money.fromKurus(-Money.MAX_STORABLE_KURUS).isStorable()).toBe(true);
+    });
+
+    it('flags an amount one kuruş above the limit as not storable', () => {
+      expect(Money.fromKurus(Money.MAX_STORABLE_KURUS + 1).isStorable()).toBe(false);
+    });
+  });
+
   describe('formatting', () => {
     it('formats as lira with two decimals', () => {
       expect(Money.fromKurus(123450).toString()).toBe('1234.50');

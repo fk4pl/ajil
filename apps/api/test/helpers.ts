@@ -1,6 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
@@ -18,7 +17,6 @@ export const USERS = {
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication();
-  app.use(cookieParser());
   configureApp(app);
   await app.init();
   return app;
@@ -29,7 +27,10 @@ export async function loginAs(
   app: INestApplication,
   user: { email: string; password: string },
 ): Promise<string[]> {
-  const response = await request(app.getHttpServer()).post('/api/auth/login').send(user).expect(200);
+  const response = await request(app.getHttpServer())
+    .post('/api/auth/login')
+    .send(user)
+    .expect(200);
   const cookies = response.headers['set-cookie'];
   return Array.isArray(cookies) ? cookies : [cookies];
 }
