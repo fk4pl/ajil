@@ -94,15 +94,18 @@ model CreditAccount {
   workshop Workshop @relation(fields: [workshopId], references: [id])
 }
 
-/// History of limit changes (rows are only ever added).
+/// History of credit term changes: the limit and the payment term (rows are only ever added).
+/// The payment term only affects invoices issued after the change.
 model CreditLimitChange {
-  id          String   @id @default(uuid())
-  workshopId  String
-  oldLimit    Int // kuruş
-  newLimit    Int // kuruş
-  reason      String
-  changedById String
-  changedAt   DateTime @default(now())
+  id                 String   @id @default(uuid())
+  workshopId         String
+  oldLimit           Int // kuruş
+  newLimit           Int // kuruş
+  oldPaymentTermDays Int
+  newPaymentTermDays Int
+  reason             String
+  changedById        String
+  changedAt          DateTime @default(now())
 
   workshop  Workshop @relation(fields: [workshopId], references: [id])
   changedBy User     @relation(fields: [changedById], references: [id])
@@ -222,9 +225,9 @@ model Invoice {
   createdById String
   createdAt   DateTime @default(now())
 
-  order         Order               @relation(fields: [orderId], references: [id])
-  workshop      Workshop            @relation(fields: [workshopId], references: [id])
-  createdBy     User                @relation(fields: [createdById], references: [id])
+  order         Order                    @relation(fields: [orderId], references: [id])
+  workshop      Workshop                 @relation(fields: [workshopId], references: [id])
+  createdBy     User                     @relation(fields: [createdById], references: [id])
   lines         InvoiceLine[]
   allocations   PaymentAllocation[]
   returns       Return[]
@@ -318,11 +321,11 @@ model Return {
   receivedById    String?
   receivedAt      DateTime?
 
-  invoice     Invoice      @relation(fields: [invoiceId], references: [id])
-  workshop    Workshop     @relation(fields: [workshopId], references: [id])
-  requestedBy User         @relation("ReturnRequestedBy", fields: [requestedById], references: [id])
-  decidedBy   User?        @relation("ReturnDecidedBy", fields: [decidedById], references: [id])
-  receivedBy  User?        @relation("ReturnReceivedBy", fields: [receivedById], references: [id])
+  invoice     Invoice                  @relation(fields: [invoiceId], references: [id])
+  workshop    Workshop                 @relation(fields: [workshopId], references: [id])
+  requestedBy User                     @relation("ReturnRequestedBy", fields: [requestedById], references: [id])
+  decidedBy   User?                    @relation("ReturnDecidedBy", fields: [decidedById], references: [id])
+  receivedBy  User?                    @relation("ReturnReceivedBy", fields: [receivedById], references: [id])
   lines       ReturnLine[]
   allocations ReturnCreditAllocation[]
 

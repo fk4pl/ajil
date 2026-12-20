@@ -1,5 +1,4 @@
 // Pattern: Repository, see docs/DESIGN.md
-// Owner: Phase 4 (returns).
 //
 // Return credit allocations are never changed or deleted: unused credit that is
 // applied later gets *new* rows (addCreditAllocations), like payment advances.

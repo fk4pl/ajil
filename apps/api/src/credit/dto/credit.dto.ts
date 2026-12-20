@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
-import { IsDate, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import { WorkshopStatus } from '@prisma/client';
+import { IsDate, IsEnum, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 
 export class CreatePolicyVersionDto {
   @IsInt()
@@ -31,7 +32,28 @@ export class ChangeCreditLimitDto {
   @Max(1_000_000_000)
   newLimit: number;
 
-  /** Why the limit changed; kept in the limit history. */
+  /**
+   * New payment term in days; leave it out to keep the current term. Only
+   * invoices issued after the change use it; existing due dates never move.
+   */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  paymentTermDays?: number;
+
+  /** Why the terms changed; kept in the history. */
+  @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Length(3, 500)
+  reason: string;
+}
+
+export class ChangeWorkshopStatusDto {
+  @IsEnum(WorkshopStatus)
+  status: WorkshopStatus;
+
+  /** Why the status changed; kept in the audit log. */
   @IsString()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @Length(3, 500)

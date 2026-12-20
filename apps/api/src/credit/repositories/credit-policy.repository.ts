@@ -1,5 +1,4 @@
 // Pattern: Repository, see docs/DESIGN.md
-// Owner: Phase 1 (credit rules) / Phase 5 (policy versioning).
 import type { CreditPolicy } from '@prisma/client';
 import { TransactionClient } from '../../shared/persistence/transaction-runner';
 

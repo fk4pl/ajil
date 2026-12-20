@@ -28,6 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/supplier/returns', label: 'Returns', roles: SUPPLIER },
   { path: '/supplier/credit-policy', label: 'Credit policy', roles: SUPPLIER },
   { path: '/supplier/products', label: 'Products', roles: SUPPLIER },
+  { path: '/supplier/users', label: 'Users', roles: ['SUPPLIER_ADMIN'] },
 ];
 
 export function homePathFor(role: Role): string {

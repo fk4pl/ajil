@@ -1,0 +1,74 @@
+@startuml class-payments
+title Ajil – Class diagram: payment allocation (Strategy)
+' Part of the class diagrams; see class.puml for the overview. Checked against apps/api/src.
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "other modules" #F5F5F5 {
+  class Money
+  class InvoiceRepository
+  class Invoice
+  class LedgerEntryFactory
+  class LedgerEntryRepository
+  class CreditApprovalService
+  class TransactionRunner
+  class PaymentRecordedEvent
+}
+
+package "payments (Strategy)" {
+  interface PaymentRepository {
+    + findById(id, tx?)
+    + findMany(filter)
+    + findByWorkshop(workshopId, tx?)
+    + create(payment, tx?)
+    + addAllocations(paymentId, allocations, tx?)
+  }
+  interface WorkshopLookup {
+    + findAll()
+    + findById(id, tx?)
+  }
+  interface PaymentAllocationStrategy <<strategy>> {
+    + allocate(amount: Money, openInvoices): AllocationPlan
+  }
+  class FifoAllocationStrategy {
+    + allocate(amount, openInvoices): AllocationPlan
+    .. module function ..
+    oldestFirst(invoices)
+  }
+  class OpenInvoice <<interface>> {
+    + invoiceId
+    + number
+    + issueDate
+    + dueDate
+    + openAmount: Money
+  }
+  class AllocationPlan <<interface>> {
+    + allocations: {invoiceId, amount: Money}[]
+    + remainder: Money
+  }
+  class PaymentService {
+    + record(user, dto)
+    + applyAdvances(workshopId, actorId, tx)
+    + list(user, query)
+    + get(user, id)
+    + listWorkshops()
+    - openInvoices(workshopId, tx)
+  }
+  PaymentAllocationStrategy <|.. FifoAllocationStrategy
+  PaymentAllocationStrategy ..> OpenInvoice
+  PaymentAllocationStrategy ..> AllocationPlan
+  AllocationPlan ..> Money
+  PaymentService --> PaymentAllocationStrategy : <<inject PAYMENT_ALLOCATION_STRATEGY>>
+  PaymentService --> PaymentRepository : <<inject PAYMENT_REPOSITORY>>
+  PaymentService --> InvoiceRepository : <<inject INVOICE_REPOSITORY>>
+  PaymentService --> WorkshopLookup : <<inject WORKSHOP_LOOKUP>>
+  PaymentService --> LedgerEntryFactory
+  PaymentService --> LedgerEntryRepository : <<inject LEDGER_ENTRY_REPOSITORY>>
+  PaymentService --> CreditApprovalService : lockAccount()
+  PaymentService --> TransactionRunner
+  PaymentService ..> Invoice : openAmount
+  PaymentService ..> PaymentRecordedEvent : publishes
+}
+
+@enduml

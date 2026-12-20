@@ -1,5 +1,5 @@
 @startuml sequence-delivery-invoice
-title Ajil – Delivery → invoice → ledger entry (Phase 2)
+title Ajil – Delivery → invoice → ledger entry
 autonumber
 actor "Supplier staff" as Staff
 participant "OrdersController" as C
@@ -53,6 +53,8 @@ LR -> DB : INSERT INTO "LedgerEntry" (append-only)
 IS -> AL : record(INVOICE_ISSUED, tx)
 IS --> TX : InvoiceIssuedEvent
 deactivate IS
+TX -> TX : PaymentService.applyAdvances(workshopId, actorId, tx)\n(advance pays the new invoice, see sequence-payment)
+TX -> TX : ReturnCreditService.applyToOpenInvoices(workshopId, actorId, tx)\n(unused return credit, see sequence-return)
 TX -> AL : record(ORDER_DELIVERED, tx)
 TX -> DB : COMMIT (row lock released)
 deactivate TX

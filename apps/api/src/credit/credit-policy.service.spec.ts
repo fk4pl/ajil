@@ -1,6 +1,10 @@
 import { Role, type CreditPolicy } from '@prisma/client';
 import type { AuthUser } from '../common/auth/auth-user';
 import type { AuditLogRepository, AuditRecord } from '../shared/audit/audit-log.repository';
+import type {
+  TransactionClient,
+  TransactionRunner,
+} from '../shared/persistence/transaction-runner';
 import { CreditPolicyService } from './credit-policy.service';
 import type {
   CreditPolicyRepository,
@@ -18,6 +22,8 @@ const admin: AuthUser = {
 const values = { defaultPaymentTermDays: 45, maxOverdueDaysBeforeHold: 10, dueSoonReminderDays: 5 };
 
 /** Keeps the versions in memory and never changes a saved one, like the real table. */
+const tx = { name: 'tx' } as unknown as TransactionClient;
+
 class FakePolicies implements CreditPolicyRepository {
   rows: CreditPolicy[] = [
     {
@@ -59,9 +65,12 @@ describe('CreditPolicyService', () => {
   beforeEach(() => {
     policies = new FakePolicies();
     audits = [];
-    service = new CreditPolicyService(policies, {
-      record: async (entry: AuditRecord) => void audits.push(entry),
-    } as AuditLogRepository);
+    const runInFakeTransaction: TransactionRunner = { run: (work) => work(tx) };
+    service = new CreditPolicyService(
+      policies,
+      { record: async (entry: AuditRecord) => void audits.push(entry) } as AuditLogRepository,
+      runInFakeTransaction,
+    );
   });
 
   it('saves a change as a new version and keeps the old version unchanged', async () => {

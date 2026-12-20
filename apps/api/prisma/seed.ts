@@ -79,7 +79,14 @@ const PRODUCTS: [string, string, string, string, number, boolean][] = [
   ['OIL-FLT-001', 'Oil filter', 'Mann-Filter', 'Renault / Dacia 1.5 dCi', 245, true],
   ['OIL-FLT-002', 'Oil filter', 'Bosch', 'Fiat 1.3 Multijet', 210, true],
   ['AIR-FLT-001', 'Air filter', 'Mann-Filter', 'VW Golf VII 1.6 TDI', 390, true],
-  ['CAB-FLT-001', 'Cabin filter (activated carbon)', 'Bosch', 'Toyota Corolla 2013-2019', 420, true],
+  [
+    'CAB-FLT-001',
+    'Cabin filter (activated carbon)',
+    'Bosch',
+    'Toyota Corolla 2013-2019',
+    420,
+    true,
+  ],
   ['FUE-FLT-001', 'Fuel filter', 'Mahle', 'Ford Focus III 1.6 TDCi', 560, true],
   ['SPK-PLG-001', 'Spark plug set (4 pcs)', 'NGK', 'Honda Civic 1.6 i-VTEC', 980, true],
   ['TIM-KIT-001', 'Timing belt kit', 'Gates', 'Renault Clio IV 1.5 dCi', 4750, true],
@@ -240,6 +247,8 @@ class DemoSeeder {
         workshopId: workshop.id,
         oldLimit: 0,
         newLimit: lira(firstLimit),
+        oldPaymentTermDays: POLICY.defaultPaymentTermDays,
+        newPaymentTermDays: POLICY.defaultPaymentTermDays,
         reason: 'Initial credit limit at account opening',
         changedById: this.admin.id,
         changedAt: daysAgo(170),
@@ -251,15 +260,24 @@ class DemoSeeder {
           workshopId: workshop.id,
           oldLimit: lira(input.previousLimitLira),
           newLimit: lira(input.limitLira),
+          oldPaymentTermDays: POLICY.defaultPaymentTermDays,
+          newPaymentTermDays: POLICY.defaultPaymentTermDays,
           reason: 'Limit raised after six months of on-time payments',
           changedById: this.admin.id,
           changedAt: daysAgo(60),
         },
       });
-      await this.audit(this.admin.id, 'CREDIT_LIMIT_CHANGED', 'Workshop', workshop.id, daysAgo(60), {
-        oldLimit: lira(input.previousLimitLira),
-        newLimit: lira(input.limitLira),
-      });
+      await this.audit(
+        this.admin.id,
+        'CREDIT_LIMIT_CHANGED',
+        'Workshop',
+        workshop.id,
+        daysAgo(60),
+        {
+          oldLimit: lira(input.previousLimitLira),
+          newLimit: lira(input.limitLira),
+        },
+      );
     }
     const user = await prisma.user.create({
       data: {
@@ -296,8 +314,13 @@ class DemoSeeder {
         reference: 'Receipt 0412',
         allocations: [[overdue.id, lira(5_000)]],
       });
-      await this.notification(user, NotificationType.INVOICE_OVERDUE, 1, overdue.id,
-        `Invoice ${overdue.number} is overdue. Please arrange payment.`);
+      await this.notification(
+        user,
+        NotificationType.INVOICE_OVERDUE,
+        1,
+        overdue.id,
+        `Invoice ${overdue.number} is overdue. Please arrange payment.`,
+      );
       return;
     }
 
@@ -320,8 +343,13 @@ class DemoSeeder {
       rejectionReason: `Invoice ${overdueInvoice.number} is overdue by 28 days (maximum allowed: ${POLICY.maxOverdueDaysBeforeHold}).`,
       failedRule: 'OverdueInvoiceRule',
     });
-    await this.notification(user, NotificationType.ORDER_REJECTED, 2, null,
-      `Your order was rejected: ${rejected.rejectionReason}`);
+    await this.notification(
+      user,
+      NotificationType.ORDER_REJECTED,
+      2,
+      null,
+      `Your order was rejected: ${rejected.rejectionReason}`,
+    );
   }
 
   /** Clean account: paid invoice with a received return, advance payment, several order states. */
@@ -368,8 +396,13 @@ class DemoSeeder {
       reference: 'EFT 2025-KAYA-02',
       allocations: [[invoice.id, lira(3_400)]],
     });
-    await this.notification(user, NotificationType.PAYMENT_RECORDED, 5, null,
-      'Your payment of ₺4.000,00 was recorded. ₺600,00 was kept as credit on your account.');
+    await this.notification(
+      user,
+      NotificationType.PAYMENT_RECORDED,
+      5,
+      null,
+      'Your payment of ₺4.000,00 was recorded. ₺600,00 was kept as credit on your account.',
+    );
 
     await this.order(workshop, user, OrderStatus.CANCELLED, {
       orderedDaysAgo: 6,
@@ -384,8 +417,13 @@ class DemoSeeder {
         ['CAB-FLT-001', 5],
       ],
     });
-    await this.notification(user, NotificationType.ORDER_APPROVED, 1, null,
-      `Your order of ${Money.fromKurus(approved.totalAmount).format()} was approved.`);
+    await this.notification(
+      user,
+      NotificationType.ORDER_APPROVED,
+      1,
+      null,
+      `Your order of ${Money.fromKurus(approved.totalAmount).format()} was approved.`,
+    );
     await this.order(workshop, user, OrderStatus.PENDING_APPROVAL, {
       orderedDaysAgo: 0,
       items: [['WAT-PMP-001', 1]],
@@ -393,7 +431,11 @@ class DemoSeeder {
   }
 
   /** Close to the limit: invoice due in 2 days, a pending order that exceeds the available credit. */
-  private async scenarioYildizNearLimit(workshop: Workshop, user: User, part: string): Promise<void> {
+  private async scenarioYildizNearLimit(
+    workshop: Workshop,
+    user: User,
+    part: string,
+  ): Promise<void> {
     if (part === 'part1') {
       const big = await this.deliveredOrder(workshop, user, {
         orderedDaysAgo: 30,
@@ -411,8 +453,13 @@ class DemoSeeder {
         reference: 'Cheque 778812',
         allocations: [[big.id, lira(3_000)]],
       });
-      await this.notification(user, NotificationType.INVOICE_DUE_SOON, 1, big.id,
-        `Invoice ${big.number} is due in 3 days.`);
+      await this.notification(
+        user,
+        NotificationType.INVOICE_DUE_SOON,
+        1,
+        big.id,
+        `Invoice ${big.number} is due in 3 days.`,
+      );
       return;
     }
 
@@ -478,7 +525,9 @@ class DemoSeeder {
     const account = await prisma.creditAccount.findUniqueOrThrow({
       where: { workshopId: workshop.id },
     });
-    const decided = status === OrderStatus.APPROVED || status === OrderStatus.REJECTED ||
+    const decided =
+      status === OrderStatus.APPROVED ||
+      status === OrderStatus.REJECTED ||
       status === OrderStatus.DELIVERED;
     const decidedAt = input.decidedDaysAgo !== undefined ? daysAgo(input.decidedDaysAgo) : null;
 
@@ -524,7 +573,12 @@ class DemoSeeder {
       where: { workshopId: workshop.id },
     });
     await prisma.delivery.create({
-      data: { orderId: order.id, deliveredAt, deliveredById: this.staff.id, createdAt: deliveredAt },
+      data: {
+        orderId: order.id,
+        deliveredAt,
+        deliveredById: this.staff.id,
+        createdAt: deliveredAt,
+      },
     });
 
     this.invoiceCounter += 1;
@@ -541,8 +595,15 @@ class DemoSeeder {
         lines: { create: this.lines(input.items) },
       },
     });
-    await this.ledger(workshop.id, LedgerEntryType.INVOICE, invoice.amount,
-      LedgerReferenceType.INVOICE, invoice.id, `Invoice ${invoice.number}`, deliveredAt);
+    await this.ledger(
+      workshop.id,
+      LedgerEntryType.INVOICE,
+      invoice.amount,
+      LedgerReferenceType.INVOICE,
+      invoice.id,
+      `Invoice ${invoice.number}`,
+      deliveredAt,
+    );
     await this.audit(this.staff.id, 'INVOICE_ISSUED', 'Invoice', invoice.id, deliveredAt, {
       amount: invoice.amount,
     });
@@ -579,8 +640,15 @@ class DemoSeeder {
         },
       },
     });
-    await this.ledger(workshop.id, LedgerEntryType.PAYMENT, -input.amount,
-      LedgerReferenceType.PAYMENT, payment.id, `Payment (${input.reference})`, receivedAt);
+    await this.ledger(
+      workshop.id,
+      LedgerEntryType.PAYMENT,
+      -input.amount,
+      LedgerReferenceType.PAYMENT,
+      payment.id,
+      `Payment (${input.reference})`,
+      receivedAt,
+    );
     await this.audit(this.staff.id, 'PAYMENT_RECORDED', 'Payment', payment.id, receivedAt, {
       amount: input.amount,
     });
@@ -593,7 +661,12 @@ class DemoSeeder {
     invoiceId: string,
     sku: string,
     quantity: number,
-    input: { requestedDaysAgo: number; decidedDaysAgo: number; receivedDaysAgo: number; reason: string },
+    input: {
+      requestedDaysAgo: number;
+      decidedDaysAgo: number;
+      receivedDaysAgo: number;
+      reason: string;
+    },
   ): Promise<void> {
     const product = this.productBySku.get(sku)!;
     const invoiceLine = await prisma.invoiceLine.findFirstOrThrow({
@@ -618,8 +691,15 @@ class DemoSeeder {
         allocations: { create: [{ invoiceId, amount, createdAt: receivedAt }] },
       },
     });
-    await this.ledger(workshop.id, LedgerEntryType.RETURN_CREDIT, -amount,
-      LedgerReferenceType.RETURN, ret.id, `Return credit (${quantity} x ${sku})`, receivedAt);
+    await this.ledger(
+      workshop.id,
+      LedgerEntryType.RETURN_CREDIT,
+      -amount,
+      LedgerReferenceType.RETURN,
+      ret.id,
+      `Return credit (${quantity} x ${sku})`,
+      receivedAt,
+    );
     await this.audit(this.staff.id, 'RETURN_RECEIVED', 'Return', ret.id, receivedAt, { amount });
   }
 
@@ -655,7 +735,13 @@ class DemoSeeder {
     message: string,
   ): Promise<void> {
     await prisma.notification.create({
-      data: { userId: user.id, type, message, relatedInvoiceId, createdAt: daysAgo(createdDaysAgo) },
+      data: {
+        userId: user.id,
+        type,
+        message,
+        relatedInvoiceId,
+        createdAt: daysAgo(createdDaysAgo),
+      },
     });
   }
 
@@ -667,7 +753,9 @@ class DemoSeeder {
     createdAt: Date,
     data: Prisma.InputJsonValue,
   ): Promise<void> {
-    await prisma.auditLog.create({ data: { actorId, action, entityType, entityId, createdAt, data } });
+    await prisma.auditLog.create({
+      data: { actorId, action, entityType, entityId, createdAt, data },
+    });
   }
 
   private printSummary(): void {
@@ -675,7 +763,9 @@ class DemoSeeder {
     for (const [workshopId, kurus] of this.balance) {
       console.log(`  ${this.workshopNames.get(workshopId)}: ${(kurus / 100).toFixed(2)}`);
     }
-    console.log('Demo users: admin@ajil.local, staff@ajil.local, yildiz@ajil.local, demir@ajil.local, kaya@ajil.local');
+    console.log(
+      'Demo users: admin@ajil.local, staff@ajil.local, yildiz@ajil.local, demir@ajil.local, kaya@ajil.local',
+    );
   }
 }
 

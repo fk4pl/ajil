@@ -64,13 +64,13 @@ export class Invoice {
     return Money.fromKurus(this.data.amount);
   }
 
-  /** Sum of the payment allocations to this invoice (FIFO, Phase 3). */
+  /** Sum of the payment allocations to this invoice (FIFO). */
   get paidAmount(): Money {
     return Money.sum(this.data.allocations.map((a) => Money.fromKurus(a.amount)));
   }
 
   /**
-   * Return credit applied to this invoice (Phase 4). A received return credits
+   * Return credit applied to this invoice. A received return credits
    * its own invoice first; what is left goes to other open invoices, so this
    * can include credit from a return on another invoice.
    */

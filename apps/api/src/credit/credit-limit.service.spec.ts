@@ -55,6 +55,7 @@ describe('CreditLimitService', () => {
       changeLimit: async (change) => {
         changes.push(change);
         account.creditLimit = change.newLimit;
+        account.paymentTermDays = change.newPaymentTermDays;
         return { id: `chg-${changes.length}`, changedAt: new Date(), ...change };
       },
       findHistory: async () =>
@@ -89,14 +90,35 @@ describe('CreditLimitService', () => {
       changedByName: 'Admin',
     });
     expect(account.creditLimit).toBe(8_000_000);
+    expect(change).toMatchObject({ oldPaymentTermDays: 30, newPaymentTermDays: 30 });
     expect(audits[0]).toMatchObject({ actorId: 'admin-1', action: 'CREDIT_LIMIT_CHANGED' });
   });
 
-  it('rejects a change to the same limit', async () => {
+  it('rejects a change that keeps both the limit and the payment term', async () => {
     await expect(
-      service.changeLimit(admin, 'w1', { newLimit: 5_000_000, reason: 'No change' }),
-    ).rejects.toMatchObject({ code: 'LIMIT_UNCHANGED' });
+      service.changeLimit(admin, 'w1', {
+        newLimit: 5_000_000,
+        paymentTermDays: 30,
+        reason: 'No change',
+      }),
+    ).rejects.toMatchObject({ code: 'TERMS_UNCHANGED' });
     expect(changes).toHaveLength(0);
+  });
+
+  it('changes only the payment term when the limit stays the same', async () => {
+    const change = await service.changeLimit(admin, 'w1', {
+      newLimit: 5_000_000,
+      paymentTermDays: 45,
+      reason: 'Longer term agreed',
+    });
+    expect(change).toMatchObject({
+      oldLimit: 5_000_000,
+      newLimit: 5_000_000,
+      oldPaymentTermDays: 30,
+      newPaymentTermDays: 45,
+    });
+    expect(account.paymentTermDays).toBe(45);
+    expect(audits[0].data).toMatchObject({ oldPaymentTermDays: 30, newPaymentTermDays: 45 });
   });
 
   it('returns 404 for a workshop without a credit account', async () => {

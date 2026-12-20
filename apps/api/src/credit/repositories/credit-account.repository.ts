@@ -1,5 +1,5 @@
 // Pattern: Repository, see docs/DESIGN.md
-// Owner: Phase 1 (credit). Limit changes and their history: CreditLimitRepository (Phase 5).
+// Limit and term changes and their history live in CreditLimitRepository.
 import type { CreditAccount, WorkshopStatus } from '@prisma/client';
 import { TransactionClient } from '../../shared/persistence/transaction-runner';
 

@@ -1,5 +1,5 @@
 @startuml state-return
-title Ajil – Return lifecycle (State pattern, Phase 4)
+title Ajil – Return lifecycle (State pattern)
 ' Each state is a class in apps/api/src/returns/domain/states/.
 ' Any transition not drawn here throws IllegalReturnTransitionError (HTTP 409).
 

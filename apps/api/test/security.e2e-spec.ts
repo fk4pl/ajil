@@ -55,6 +55,35 @@ describe('Security and validation (integration)', () => {
     });
   });
 
+  describe('security headers and error details', () => {
+    it('sends the helmet security headers and hides the framework name', async () => {
+      const response = await request(app.getHttpServer()).get('/api/auth/me');
+      expect(response.headers['x-content-type-options']).toBe('nosniff');
+      expect(response.headers['x-frame-options']).toBe('SAMEORIGIN');
+      expect(response.headers['content-security-policy']).toBeDefined();
+      expect(response.headers['x-powered-by']).toBeUndefined();
+    });
+
+    it('sets the login cookie as httpOnly and SameSite=Lax', () => {
+      // The Set-Cookie header of the login in beforeAll: another login here would
+      // use up the 5-per-minute login limit that the validation tests below need.
+      const cookie = workshopCookie.join('; ');
+      expect(cookie).toMatch(/HttpOnly/);
+      expect(cookie).toMatch(/SameSite=Lax/);
+      // .env.test sets JWT_EXPIRES_IN="1h": the cookie must expire with the token.
+      expect(cookie).toMatch(/Max-Age=3600/);
+    });
+
+    it('answers an unknown route with the standard error format only', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/does-not-exist')
+        .set('Cookie', staffCookie)
+        .expect(404);
+      expect(Object.keys(response.body)).toEqual(['error']);
+      expect(Object.keys(response.body.error).sort()).toEqual(['code', 'message']);
+    });
+  });
+
   describe('input validation', () => {
     it('returns 400 when a required field is missing', async () => {
       const response = await request(app.getHttpServer())

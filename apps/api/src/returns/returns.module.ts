@@ -10,7 +10,7 @@ import { ReturnService } from './return.service';
 import { ReturnsController } from './returns.controller';
 
 /**
- * Phase 4: returns (request, approval, receipt and return credit).
+ * Returns (request, approval, receipt and return credit).
  * PaymentsModule is imported only for the allocation strategy, so return
  * credit is spread over invoices by the same rule as payments.
  * ReturnCreditService is exported for the orders module (credit on delivery).

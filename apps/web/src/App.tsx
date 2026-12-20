@@ -11,7 +11,7 @@ import { CreditPolicyPage } from './pages/credit/CreditPolicyPage';
 import { WorkshopsPage } from './pages/credit/WorkshopsPage';
 import { DeliveriesPage } from './pages/invoicing/DeliveriesPage';
 import { MyInvoicesPage } from './pages/invoicing/MyInvoicesPage';
-import { StatementPage } from './pages/ledger/StatementPage';
+import { StatementPage, SupplierStatementPage } from './pages/ledger/StatementPage';
 import { NotificationsPage } from './pages/notifications/NotificationsPage';
 import { CartPage } from './pages/orders/CartPage';
 import { MyOrdersPage } from './pages/orders/MyOrdersPage';
@@ -20,9 +20,11 @@ import { PaymentsPage } from './pages/payments/PaymentsPage';
 import { DashboardPage } from './pages/reports/DashboardPage';
 import { MyReturnsPage } from './pages/returns/MyReturnsPage';
 import { ReturnsManagementPage } from './pages/returns/ReturnsManagementPage';
+import { UsersPage } from './pages/users/UsersPage';
 
 const WORKSHOP: Role[] = ['WORKSHOP'];
 const SUPPLIER: Role[] = ['SUPPLIER_ADMIN', 'SUPPLIER_STAFF'];
+const ADMIN: Role[] = ['SUPPLIER_ADMIN'];
 
 function HomeRedirect() {
   const { user, isLoading } = useAuth();
@@ -58,11 +60,15 @@ export function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="orders" element={<PendingOrdersPage />} />
           <Route path="workshops" element={<WorkshopsPage />} />
+          <Route path="workshops/:workshopId/statement" element={<SupplierStatementPage />} />
           <Route path="deliveries" element={<DeliveriesPage />} />
           <Route path="payments" element={<PaymentsPage />} />
           <Route path="returns" element={<ReturnsManagementPage />} />
           <Route path="credit-policy" element={<CreditPolicyPage />} />
           <Route path="products" element={<ProductsPage />} />
+          <Route element={<RoleOutlet roles={ADMIN} />}>
+            <Route path="users" element={<UsersPage />} />
+          </Route>
         </Route>
       </Route>
 
@@ -70,7 +76,6 @@ export function App() {
     </Routes>
   );
 }
-
 
 /** Renders the child routes only for the given roles. */
 function RoleOutlet({ roles }: { roles: Role[] }) {

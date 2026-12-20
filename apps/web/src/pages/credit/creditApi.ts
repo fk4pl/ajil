@@ -27,6 +27,25 @@ export interface CreditLimitChange {
   workshopId: string;
   oldLimit: number;
   newLimit: number;
+  oldPaymentTermDays: number;
+  newPaymentTermDays: number;
+  reason: string;
+  changedByName: string;
+  changedAt: string;
+}
+
+export interface CreditTermsInput {
+  newLimit: number; // kuruş
+  paymentTermDays: number;
+  reason: string;
+}
+
+export type WorkshopStatus = 'ACTIVE' | 'ON_HOLD' | 'BLOCKED';
+
+export interface WorkshopStatusChange {
+  workshopId: string;
+  oldStatus: WorkshopStatus;
+  newStatus: WorkshopStatus;
   reason: string;
   changedByName: string;
   changedAt: string;
@@ -37,9 +56,12 @@ export const creditApi = {
   /** Admin only. Saves a new version; existing versions are never changed. */
   createPolicyVersion: (input: PolicyVersionInput) =>
     api.post<CreditPolicy>('/credit/policies', input),
-  /** Admin only. */
-  changeLimit: (workshopId: string, newLimit: number, reason: string) =>
-    api.patch<CreditLimitChange>(`/credit/accounts/${workshopId}/limit`, { newLimit, reason }),
+  /** Admin only. Changes the limit and the payment term; later invoices use the new term. */
+  changeTerms: (workshopId: string, input: CreditTermsInput) =>
+    api.patch<CreditLimitChange>(`/credit/accounts/${workshopId}/limit`, input),
   limitHistory: (workshopId: string) =>
     api.get<CreditLimitChange[]>(`/credit/accounts/${workshopId}/limit-history`),
+  /** Admin only. Only an ACTIVE workshop's orders can be approved (AccountStatusRule). */
+  changeStatus: (workshopId: string, status: WorkshopStatus, reason: string) =>
+    api.patch<WorkshopStatusChange>(`/credit/accounts/${workshopId}/status`, { status, reason }),
 };

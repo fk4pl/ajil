@@ -1,6 +1,5 @@
 // Pattern: Repository, see docs/DESIGN.md
-// Owner: Phase 5 (notifications). Phase 2 added createForWorkshopUsers for the event listeners;
-// Phase 5 added dedupKey (reminders) and the result of markRead.
+// createForWorkshopUsers serves the event listeners; dedupKey stops duplicate reminders.
 import type { Notification, NotificationType, Prisma } from '@prisma/client';
 import { TransactionClient } from '../../shared/persistence/transaction-runner';
 
