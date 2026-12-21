@@ -38,8 +38,9 @@ static prototype.
 - **Language:** TypeScript with NestJS (classes, dependency injection, modules).
 - **Layers** (DESIGN §2.1): controller (HTTP only), then service (use case and transaction), then
   domain (business rules, no Prisma or HTTP), then repository (data access).
-- **Modularity:** one NestJS module per business area: `auth`, `catalog`, `orders`, `credit`,
-  `invoicing`, `ledger`, `payments`, `returns`, `notifications`, `reports` (DESIGN §2.2).
+- **Modularity:** one NestJS module per business area, 11 in all: `auth`, `catalog`, `orders`,
+  `credit`, `invoicing`, `ledger`, `payments`, `returns`, `notifications`, `reports` and `users`
+  (DESIGN §2.2).
 - **Encapsulation:**
   - `shared/domain/money.ts`: an immutable value object with a private constructor.
   - `orders/domain/order.ts`, `returns/domain/product-return.ts`: state changes only through
