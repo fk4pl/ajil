@@ -148,6 +148,8 @@ stored.
 **Account statement.** The ledger of the workshop: date, description, debit (invoices), credit
 (payments and return credits) and the running balance after each line. The last balance is what
 the workshop owes; a negative balance is credit in the workshop's favour (an advance).
+**Download CSV** saves the statement as a file that opens in Excel with Turkish characters intact
+(columns: date, description, debit, credit, balance, and a total row).
 
 [SCREENSHOT: Account statement with the running balance]
 
@@ -194,7 +196,8 @@ exposure, available credit and usage. For each workshop:
 - Admins also see a status form: choose **Active**, **On hold** or **Blocked**, give a reason and
   press **Change status**. Only an active workshop's orders can be approved
   (`AccountStatusRule`); the reason is kept in the audit log.
-- **Statement** opens the workshop's account statement (the same table the workshop sees).
+- **Statement** opens the workshop's account statement (the same table the workshop sees, with
+  the same **Download CSV** button).
 
 [SCREENSHOT: Workshops and credit accounts with the limit history]
 
