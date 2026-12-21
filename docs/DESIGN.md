@@ -1,9 +1,90 @@
-# Design Document: Ajil
+# Software Design Document (SDD): Ajil
 
-This document describes the architecture, the modules, the data model and where each design
-pattern and OOP/SOLID principle is applied. Decisions and their alternatives are explained in [DECISIONS.md](DECISIONS.md).
+Design of the Ajil supplier trade credit platform: architecture, modules, data model, design
+patterns, OOP and SOLID, with the UML diagrams. Decisions and their alternatives are explained in
+[DECISIONS.md](DECISIONS.md).
 
-## 1. Architecture
+## Contents
+
+- [1. Introduction](#1-introduction)
+  - [1.1 Purpose](#11-purpose)
+  - [1.2 Scope](#12-scope)
+  - [1.3 Definitions](#13-definitions)
+  - [1.4 References](#14-references)
+- [2. Architecture](#2-architecture)
+  - [2.1 Layers (backend)](#21-layers-backend)
+  - [2.2 Modules](#22-modules)
+  - [2.3 Frontend structure](#23-frontend-structure)
+- [3. Data model](#3-data-model)
+- [4. Design patterns](#4-design-patterns)
+  - [4.1 Repository](#41-repository)
+  - [4.2 Observer](#42-observer)
+  - [4.3 Strategy: credit rules and payment allocation](#43-strategy-credit-rules-and-payment-allocation)
+  - [4.4 State: order lifecycle](#44-state-order-lifecycle)
+  - [4.5 Factory: LedgerEntryFactory](#45-factory-ledgerentryfactory)
+- [5. OOP and SOLID in the code](#5-oop-and-solid-in-the-code)
+- [6. Module sections](#6-module-sections)
+  - [6.1 Auth](#61-auth)
+  - [6.2 Catalogue, orders and credit check](#62-catalogue-orders-and-credit-check)
+  - [6.3 Delivery, invoicing and ledger](#63-delivery-invoicing-and-ledger)
+  - [6.4 Payments](#64-payments)
+  - [6.5 Returns](#65-returns)
+  - [6.6 Reminders, notifications and dashboard](#66-reminders-notifications-and-dashboard)
+  - [6.7 User management](#67-user-management)
+  - [6.8 Quality and security](#68-quality-and-security)
+
+## 1. Introduction
+
+### 1.1 Purpose
+
+This Software Design Document (SDD) describes how Ajil is built: the architecture, the modules, the
+data model, the design patterns and where the OOP and SOLID principles are applied. It turns the
+requirements of the [SRS](SRS.md) into a design and points to the files that implement it, so that
+every team member can explain the code to the instructor and a new developer can find their way.
+
+It is written for the instructor who grades the design, the team members who build and present the
+modules, and anyone who maintains the code later.
+
+### 1.2 Scope
+
+Ajil is a web application for the trade credit between one automotive spare-parts supplier and the
+repair workshops that buy from it on account: a digital credit ledger. Workshops browse the
+catalogue, order on credit and follow their invoices and account statement. The supplier approves
+orders after a credit check and records deliveries (which issue invoices), payments and returns. A
+daily job reminds workshops of invoices that are due soon or overdue.
+
+This document covers the backend API (`apps/api`), the web application (`apps/web`) and the
+PostgreSQL database. It does not cover lending or guaranteeing repayment, or real payment and
+shipping integrations: Ajil only keeps the record, and payments and deliveries are entered by hand
+(see the SRS for the full scope).
+
+![Use-case diagram: workshop, supplier staff, supplier admin and the scheduler](uml/use-case.png)
+
+*Figure: use cases by actor (source: [`uml/use-case.puml`](uml/use-case.puml)); the use cases are
+described in the SRS.*
+
+### 1.3 Definitions
+
+| Term | Meaning |
+|------|---------|
+| Kuruş | One hundredth of a Turkish lira. Every amount is stored and calculated as an integer number of kuruş (`Money`) |
+| Ledger | The append-only list of `LedgerEntry` rows of a workshop; debits (invoices) are positive, credits (payments, return credits) negative; a reversal has the opposite sign of the entry it reverses |
+| Balance | `SUM(LedgerEntry.amount)` of a workshop; never stored |
+| Exposure | Ledger balance + approved orders not yet delivered |
+| Available credit | Credit limit − exposure |
+| Advance | The part of a payment not allocated to any invoice; workshop credit used for later invoices |
+| Open amount | Invoice amount − payment allocations − return credit allocations |
+| D-nn | A decision in [DECISIONS.md](DECISIONS.md) |
+
+### 1.4 References
+
+- [SRS.md](SRS.md): requirements (FR, NFR), stakeholders and use-case descriptions
+- [DECISIONS.md](DECISIONS.md): each significant decision with its reason and alternative
+- [TEST_REPORT.md](TEST_REPORT.md): test strategy and results
+- [uml/](uml/): PlantUML sources (`*.puml`) and the generated diagrams (`*.png`) shown here
+- [README.md](../README.md): installation, running and the user guide
+
+## 2. Architecture
 
 Ajil is a monorepo with two applications:
 
@@ -15,7 +96,7 @@ Ajil is a monorepo with two applications:
 In development the Vite dev server forwards `/api` to the API (`apps/web/vite.config.ts`), so the
 browser talks to a single origin and the httpOnly auth cookie works without cross-site settings.
 
-### 1.1 Layers (backend)
+### 2.1 Layers (backend)
 
 ```
 HTTP request
@@ -50,7 +131,7 @@ Cross-cutting parts (`apps/api/src`):
 | Configuration check | `common/config/env.validation.ts` | Start-up fails without `DATABASE_URL` / `JWT_SECRET`, or with a weak secret in production (D-53) |
 | Rate limiting | `auth/auth.controller.ts` | At most 5 login attempts per minute (`@nestjs/throttler`) |
 
-### 1.2 Modules
+### 2.2 Modules
 
 | Module | Folder | Phase | Responsibility |
 |--------|--------|-------|----------------|
@@ -68,7 +149,11 @@ Cross-cutting parts (`apps/api/src`):
 Each module has a `<name>.module.ts`, a controller, and a `repositories/` folder with its
 repository interfaces and injection tokens (one interface per aggregate, each with its injection token).
 
-### 1.3 Frontend structure
+![Class diagram overview: the main class of each module, its pattern and the module dependencies](uml/class.png)
+
+*Figure: overview class diagram, the main class of each module and the dependencies between modules (source: [`uml/class.puml`](uml/class.puml)).*
+
+### 2.3 Frontend structure
 
 | Part | File(s) |
 |------|---------|
@@ -82,9 +167,13 @@ repository interfaces and injection tokens (one interface per aggregate, each wi
 
 Route protection in the frontend is only for user experience; the server checks every request.
 
-## 2. Data model
+## 3. Data model
 
 The full schema is in `apps/api/prisma/schema.prisma`; the ER diagram is `docs/uml/er.puml`.
+
+![Entity-relationship diagram of the database](uml/er.png)
+
+*Figure: entity-relationship diagram (source: [`uml/er.puml`](uml/er.puml)).*
 
 Key rules enforced by the schema:
 
@@ -101,7 +190,7 @@ Key rules enforced by the schema:
 - **Notification de-duplication:** `Notification.dedupKey` is unique (e.g.
   `INVOICE_OVERDUE:<invoiceId>:<Istanbul date>:<userId>`), so the daily job cannot create duplicates.
 
-## 3. Design patterns
+## 4. Design patterns
 
 | Pattern | Where | In short |
 |---------|-------|----------|
@@ -125,9 +214,11 @@ Key rules enforced by the schema:
 | `class-observer.puml` | Observer: the domain events and `DomainEventNotificationListener` |
 | `class-reminders-reports.puml` | Reminder job and service, dashboard calculations |
 
-Classes from other modules appear in a grey "other modules" box with their name only.
+Classes from other modules appear in a grey "other modules" box with their name only. Each diagram
+is shown in the section it belongs to: the pattern diagrams below, `class-shared` in section 5 and
+`class-reminders-reports` in section 6.6.
 
-### 3.1 Repository
+### 4.1 Repository
 
 - **Where:** Each module's `repositories/` folder, e.g. `apps/api/src/orders/repositories/order.repository.ts`
   (interface + `ORDER_REPOSITORY` token) and `apps/api/src/auth/repositories/prisma-user.repository.ts`
@@ -138,7 +229,7 @@ Classes from other modules appear in a grey "other modules" box with their name 
 - **Alternative:** Calling Prisma from services: less code, but services become hard to unit-test and
   tied to one ORM.
 
-### 3.2 Observer
+### 4.2 Observer
 
 - **Where:**
   - Subject / events: `apps/api/src/shared/events/domain-events.ts`. Each event is a class that
@@ -165,7 +256,7 @@ Classes from other modules appear in a grey "other modules" box with their name 
   must commit or roll back with the invoice or the return; they run inside the delivery or receipt
   transaction instead (D-31, D-35). Observers are only used for reactions that may fail without making the
   data wrong (notifications). The daily reminders are not observers either: nothing *happens* that
-  could publish an event; they depend on the date, so a scheduled job starts them (section 5.6).
+  could publish an event; they depend on the date, so a scheduled job starts them (section 6.6).
 - **Rules we follow:**
   - Events are published **after** the transaction commits (D-20), so no listener ever reacts to a
     change that was rolled back. The audit log is *not* a listener: it is written inside the
@@ -183,7 +274,11 @@ Classes from other modules appear in a grey "other modules" box with their name 
   follow, but orders would depend on notifications, every new reaction would edit the order service, and
   a notification failure could fail the order use case.
 
-### 3.3 Strategy: credit rules and payment allocation
+![Class diagram of the Observer pattern: domain events and the notification listener](uml/class-observer.png)
+
+*Figure: Observer, the domain events and `DomainEventNotificationListener` (source: [`uml/class-observer.puml`](uml/class-observer.puml)).*
+
+### 4.3 Strategy: credit rules and payment allocation
 
 **Credit rules**
 
@@ -206,6 +301,10 @@ Classes from other modules appear in a grey "other modules" box with their name 
 - **Alternative:** One `checkCredit()` method with a chain of `if` statements. Shorter at first, but
   every new rule edits the same method, rules cannot be tested separately, and the per-rule result
   needed for the snapshot is harder to produce.
+
+![Class diagram of the credit rules (Strategy) and credit accounts](uml/class-credit.png)
+
+*Figure: Strategy for credit rules, `CreditRule`, the three rules and `CreditApprovalService` (source: [`uml/class-credit.puml`](uml/class-credit.puml)).*
 
 **Payment allocation**
 
@@ -237,7 +336,11 @@ Classes from other modules appear in a grey "other modules" box with their name 
   mixed with transactions and repositories, could only be tested through the service, and changing the
   rule would mean editing the service (and the advance code next to it).
 
-### 3.4 State: order lifecycle
+![Class diagram of payment allocation (Strategy)](uml/class-payments.png)
+
+*Figure: Strategy for payment allocation, `PaymentAllocationStrategy`, `FifoAllocationStrategy` and `PaymentService` (source: [`uml/class-payments.puml`](uml/class-payments.puml)).*
+
+### 4.4 State: order lifecycle
 
 - **Where:**
   - Abstract state: `apps/api/src/orders/domain/order-state.ts` (`OrderState` with `approve()`,
@@ -261,6 +364,14 @@ Classes from other modules appear in a grey "other modules" box with their name 
   Less code, but behaviour per state cannot grow (for example, extra checks on delivery), and it is
   easy to forget the check in a new use case.
 
+![State diagram of the order lifecycle](uml/state-order.png)
+
+*Figure: order lifecycle states and transitions (source: [`uml/state-order.puml`](uml/state-order.puml)).*
+
+![Class diagram of the order State pattern](uml/class-orders.png)
+
+*Figure: State pattern for orders, `Order`, `OrderState` and its five subclasses (source: [`uml/class-orders.puml`](uml/class-orders.puml)).*
+
 **Return lifecycle.** The same pattern, so both lifecycles are explained the same way:
 
 - Abstract state `apps/api/src/returns/domain/return-state.ts` (`ReturnState` with `approve()`,
@@ -273,7 +384,15 @@ Classes from other modules appear in a grey "other modules" box with their name 
 - Diagram: `docs/uml/state-return.puml`. The most important illegal move is receiving a return that was
   not approved: it would credit the workshop for parts the supplier never agreed to take back.
 
-### 3.5 Factory: `LedgerEntryFactory`
+![State diagram of the return lifecycle](uml/state-return.png)
+
+*Figure: return lifecycle states and transitions (source: [`uml/state-return.puml`](uml/state-return.puml)).*
+
+![Class diagram of the return State pattern and return credit](uml/class-returns.png)
+
+*Figure: State pattern for returns, `ProductReturn`, `ReturnState` and its subclasses, return credit (source: [`uml/class-returns.puml`](uml/class-returns.puml)).*
+
+### 4.5 Factory: `LedgerEntryFactory`
 
 - **Where:**
   - Factory: `apps/api/src/ledger/domain/ledger-entry-factory.ts`. One method per business event:
@@ -301,7 +420,11 @@ Classes from other modules appear in a grey "other modules" box with their name 
   entry type was also possible, but the entries differ only in data, not in behaviour, so one factory
   with four methods is simpler.
 
-## 4. OOP and SOLID in the code
+![Class diagram of the ledger entry factory, invoices and the statement](uml/class-ledger-invoicing.png)
+
+*Figure: Factory, `LedgerEntryFactory` and `LedgerEntryDraft`, the `Invoice` read model and the statement (source: [`uml/class-ledger-invoicing.puml`](uml/class-ledger-invoicing.puml)).*
+
+## 5. OOP and SOLID in the code
 
 | Principle | Where | How |
 |-----------|-------|-----|
@@ -313,12 +436,19 @@ Classes from other modules appear in a grey "other modules" box with their name 
 | Dependency Inversion | `auth/auth.module.ts`, `orders/orders.module.ts`, `credit/credit.module.ts`, `invoicing/invoicing.module.ts`, `payments/payments.module.ts`, `notifications/notifications.module.ts`, `reports/reports.module.ts` | Services depend on tokens (`USER_REPOSITORY`, `ORDER_REPOSITORY`, `CREDIT_RULES`, `INVOICE_REPOSITORY`, `DELIVERY_REPOSITORY`, `LEDGER_ENTRY_REPOSITORY`, `PAYMENT_REPOSITORY`, `PAYMENT_ALLOCATION_STRATEGY`, `TRANSACTION_RUNNER`, ...); concrete classes are bound in the module. Invoicing defines the `DeliveredOrder` input it needs instead of importing the orders module |
 | Inheritance and polymorphism | `shared/events/domain-events.ts`, `shared/domain/domain-error.ts`, `orders/domain/order-state.ts`, `returns/domain/return-state.ts` | Events extend the abstract `DomainEvent`; business errors extend `DomainError`; the five order states extend the abstract `OrderState`; the four return states extend the abstract `ReturnState` |
 
-## 5. Module sections
+The shared domain classes behind these principles (`Money`, `DomainError`, the business calendar,
+`TransactionRunner`, the audit log, auth and user management):
+
+![Class diagram of the shared domain classes](uml/class-shared.png)
+
+*Figure: shared classes used by every module (source: [`uml/class-shared.puml`](uml/class-shared.puml)).*
+
+## 6. Module sections
 
 One section per business area: use cases, endpoints, domain classes, patterns, and the sequence
 diagram of the main use case.
 
-### 5.1 Auth
+### 6.1 Auth
 
 | Endpoint | Access | Description |
 |----------|--------|-------------|
@@ -329,7 +459,7 @@ diagram of the main use case.
 The JWT contains the user id, role and workshop id. `JwtAuthGuard` verifies it on every request and
 puts the user on `request.user`; controllers read it with `@CurrentUser()`.
 
-### 5.2 Catalogue, orders and credit check
+### 6.2 Catalogue, orders and credit check
 
 **Use cases:** browse and search the catalogue; manage products (supplier); keep a cart and place an
 order on credit with an available-credit preview; cancel a pending order (workshop); approve with
@@ -364,6 +494,10 @@ updates the row if its status is still the one that was read, as a second guard 
 changes. `OrderApprovedEvent` / `OrderRejectedEvent` are published after the commit. The sequence
 diagram is `docs/uml/sequence-order-approval.puml`.
 
+![Sequence diagram of the credit-checked order approval](uml/sequence-order-approval.png)
+
+*Figure: order approval with the credit check in one transaction (source: [`uml/sequence-order-approval.puml`](uml/sequence-order-approval.puml)).*
+
 **Data from the ledger and invoicing modules:** the credit check needs the ledger balance and the
 open invoices. `PrismaLedgerEntryRepository` (`ledger/repositories/`) and `PrismaInvoiceRepository`
 (`invoicing/repositories/`) implement the shared interfaces, and the ledger and invoicing modules
@@ -376,7 +510,7 @@ domain class (`credit/domain/overdue.ts` calls `Invoice.overdueDays()`).
 (status filter, rule-by-rule credit check, approve, reject with reason), `catalog/ProductsPage.tsx`
 (create, edit, activate/deactivate).
 
-### 5.3 Delivery, invoicing and ledger
+### 6.3 Delivery, invoicing and ledger
 
 **Use cases:** record the delivery of an approved order, which automatically issues the invoice and
 adds its ledger entry (supplier); list invoices with their derived status (both roles); view the account
@@ -411,6 +545,10 @@ instead, the modules would form a cycle (orders → credit → invoicing → ord
 The credit exposure does not change on delivery: the amount leaves "approved, not delivered" and enters
 the ledger balance in the same transaction.
 
+![Sequence diagram of a delivery that issues an invoice](uml/sequence-delivery-invoice.png)
+
+*Figure: delivery, automatic invoice and ledger entry (source: [`uml/sequence-delivery-invoice.puml`](uml/sequence-delivery-invoice.puml)).*
+
 **Domain classes:**
 
 - `invoicing/domain/invoice.ts`: `Invoice` read model. `openAmount = amount − payment allocations −
@@ -421,7 +559,7 @@ the ledger balance in the same transaction.
   `dueDateFor()` fixes the due date once, at issue time, so later term or policy changes are not
   retroactive.
 - `invoicing/domain/invoice-number.ts`: sequential, zero-padded invoice numbers.
-- `ledger/domain/ledger-entry-factory.ts`: the Factory pattern (section 3.5).
+- `ledger/domain/ledger-entry-factory.ts`: the Factory pattern (section 4.5).
 - `ledger/domain/statement.ts`: `Statement` orders the entries by date and computes the running
   balance, total debit, total credit and closing balance (= `SUM(amount)`, the same value the credit
   check uses).
@@ -435,7 +573,7 @@ the ledger balance in the same transaction.
 (workshop: status filter, open total, lines, paid and returned amounts), `ledger/StatementPage.tsx`
 (workshop: date, description, debit, credit, running balance, totals, current balance).
 
-### 5.4 Payments
+### 6.4 Payments
 
 **Use cases:** record a payment received from a workshop, which is allocated to its open invoices
 oldest due date first (supplier); keep any overpayment as workshop credit (advance) and use it
@@ -455,12 +593,16 @@ automatically for the next invoice; list and read payments (supplier: all; works
    approval and delivery, so two payments (or a payment and a delivery) of one workshop run one after the
    other and cannot allocate the same open amount twice (D-30).
 3. Read the workshop's invoices; each open amount comes from the `Invoice` read model.
-4. `FifoAllocationStrategy.allocate(amount, openInvoices)` → allocations and remainder (section 3.3).
+4. `FifoAllocationStrategy.allocate(amount, openInvoices)` → allocations and remainder (section 4.3).
 5. Save the `Payment` with its `PaymentAllocation` rows; build the entry with
    `LedgerEntryFactory.payment()` (−amount) and append it; write the `PAYMENT_RECORDED` audit record
    (with the allocations and the unallocated amount); commit.
 6. After the commit, publish `PaymentRecordedEvent`; the notification listener tells the workshop how
    much was recorded and how much was kept as credit.
+
+![Sequence diagram of recording a payment with FIFO allocation](uml/sequence-payment.png)
+
+*Figure: payment recording and FIFO allocation (source: [`uml/sequence-payment.puml`](uml/sequence-payment.puml)).*
 
 **Advances:** the unallocated part of a payment is not stored; it is `amount − SUM(allocations)`
 (`payments/domain/payment-balance.ts`). The ledger already holds the whole payment, so the balance shows
@@ -490,7 +632,7 @@ optional date; the result shows each allocation and the credit kept; recent paym
 allocations). The amount typed in lira is turned into kuruş as text (`parseLiraToKurus` in
 `apps/web/src/api/money.ts`), never through floating-point arithmetic.
 
-### 5.5 Returns
+### 6.5 Returns
 
 **Use cases:** request a return of parts from an own invoice (workshop); approve or reject a request,
 record that the parts were received (supplier); credit the workshop on receipt; apply unused return credit
@@ -528,6 +670,10 @@ price.
 6. After the commit, publish `ReturnReceivedEvent`; the listener tells the workshop how much was credited
    and how much was kept as credit.
 
+![Sequence diagram of receiving a return and allocating its credit](uml/sequence-return.png)
+
+*Figure: return receipt and return credit (source: [`uml/sequence-return.puml`](uml/sequence-return.puml)).*
+
 **Return credit on a paid invoice (resolves the open point of D-33):** at first, an invoice's open
 amount subtracted only its own received returns and stopped at zero, so the credit of a return on an
 already paid invoice reached no invoice: another invoice stayed `OPEN`/`OVERDUE` and `OverdueInvoiceRule`
@@ -564,7 +710,7 @@ of own requests with status and where the credit went) and `ReturnsManagementPag
 by status, approve, reject with a reason, record "parts received"; shows the credit applied per invoice
 and any unused credit). The invoice detail labels the second deduction "Return credit".
 
-### 5.6 Reminders, notifications and dashboard
+### 6.6 Reminders, notifications and dashboard
 
 **Use cases:** create due-soon and overdue reminders every morning (scheduler) or on demand (admin's
 demo button); read own notifications and mark them as read (every user); see the dashboard and every
@@ -599,6 +745,10 @@ the policy versions and the limit history (supplier).
 5. Write the audit record (`REMINDER_JOB_RUN` with actor null, or `REMINDER_JOB_RUN_MANUALLY` with the
    admin) and return the counts. A failing scheduled run is logged; it never stops the server.
 
+![Sequence diagram of the daily reminder job](uml/sequence-reminder-job.png)
+
+*Figure: daily reminder job (source: [`uml/sequence-reminder-job.puml`](uml/sequence-reminder-job.puml)).*
+
 **Dashboard** (`reports/reports.service.ts`): nothing is calculated in SQL. Balances are the ledger sum
 (rule 3); total receivables add the positive balances and advances are shown apart, so one workshop's
 advance does not hide what others owe. The overdue amount sums `openAmount` of invoices whose
@@ -606,6 +756,10 @@ advance does not hide what others owe. The overdue amount sums `openAmount` of i
 and available credit use the credit check's formula (`availableCredit()`); "near the limit" is exposure
 ≥ 80% of the limit (`reports/domain/credit-usage.ts`, D-43). The overview is in the reports module because
 credit cannot import orders (D-44).
+
+![Class diagram of the reminder job and the dashboard calculations](uml/class-reminders-reports.png)
+
+*Figure: reminder job and service, dashboard calculations (source: [`uml/class-reminders-reports.puml`](uml/class-reminders-reports.puml)).*
 
 **Policy versions and terms history** (`credit/credit-policy.service.ts`, `credit/credit-limit.service.ts`):
 a policy change is a new version that starts now or later (`credit/domain/policy-version.ts`), saved with
@@ -637,7 +791,7 @@ changes the limit and payment term with a reason, and the workshop status; terms
 in force marked; admin form for a new version, prefilled with the current values). The
 `PlaceholderPage` skeleton component is removed because no screen uses it any more.
 
-### 5.7 User management
+### 6.7 User management
 
 | Endpoint | Access | Description |
 |----------|--------|-------------|
@@ -654,7 +808,7 @@ the same 409 by the repository. Writing users goes through its own `UserAdminRep
 `UserRepository` stays a small read-only interface (Interface Segregation). Screen:
 `pages/users/UsersPage.tsx` (admin only, "Users" in the navigation). Decision: D-57.
 
-### 5.8 Quality and security
+### 6.8 Quality and security
 
 No new business module; this phase checks and hardens what exists.
 
