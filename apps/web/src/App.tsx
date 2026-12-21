@@ -10,6 +10,7 @@ import { ProductsPage } from './pages/catalog/ProductsPage';
 import { CreditPolicyPage } from './pages/credit/CreditPolicyPage';
 import { WorkshopsPage } from './pages/credit/WorkshopsPage';
 import { DeliveriesPage } from './pages/invoicing/DeliveriesPage';
+import { InvoiceDetailPage } from './pages/invoicing/InvoiceDetailPage';
 import { MyInvoicesPage } from './pages/invoicing/MyInvoicesPage';
 import { StatementPage, SupplierStatementPage } from './pages/ledger/StatementPage';
 import { NotificationsPage } from './pages/notifications/NotificationsPage';
@@ -50,6 +51,10 @@ export function App() {
           <Route path="/cart" element={<CartPage />} />
           <Route path="/orders" element={<MyOrdersPage />} />
           <Route path="/invoices" element={<MyInvoicesPage />} />
+          <Route
+            path="/invoices/:invoiceId"
+            element={<InvoiceDetailPage backTo="/invoices" backLabel="My invoices" />}
+          />
           <Route path="/statement" element={<StatementPage />} />
           <Route path="/returns" element={<MyReturnsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
@@ -62,6 +67,10 @@ export function App() {
           <Route path="workshops" element={<WorkshopsPage />} />
           <Route path="workshops/:workshopId/statement" element={<SupplierStatementPage />} />
           <Route path="deliveries" element={<DeliveriesPage />} />
+          <Route
+            path="invoices/:invoiceId"
+            element={<InvoiceDetailPage backTo="/supplier/deliveries" backLabel="Deliveries" />}
+          />
           <Route path="payments" element={<PaymentsPage />} />
           <Route path="returns" element={<ReturnsManagementPage />} />
           <Route path="credit-policy" element={<CreditPolicyPage />} />

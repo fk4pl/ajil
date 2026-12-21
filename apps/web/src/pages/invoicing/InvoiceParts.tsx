@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { formatMoney } from '../../api/money';
 import { formatDate } from '../../format/date';
 import { Invoice, InvoiceStatus } from './invoicingApi';
@@ -21,13 +22,19 @@ export function InvoiceStatusBadge({ invoice }: { invoice: Invoice }) {
   );
 }
 
-/** One row per invoice; clicking "Lines" shows the invoiced products. */
+/**
+ * One row per invoice; clicking the number shows the invoiced products.
+ * With `detailPath`, a "Details" link opens the printable invoice page.
+ */
 export function InvoiceTable({
   invoices,
   showWorkshop = false,
+  detailPath,
 }: {
   invoices: Invoice[];
   showWorkshop?: boolean;
+  /** Route prefix of the detail page, e.g. "/invoices"; the invoice id is appended. */
+  detailPath?: string;
 }) {
   return (
     <table className="w-full rounded border border-slate-200 bg-white text-sm">
@@ -40,18 +47,32 @@ export function InvoiceTable({
           <th className="text-right">Amount</th>
           <th className="text-right">Open</th>
           <th className="px-3">Status</th>
+          {detailPath && <th className="px-3" />}
         </tr>
       </thead>
       <tbody>
         {invoices.map((invoice) => (
-          <InvoiceRow key={invoice.id} invoice={invoice} showWorkshop={showWorkshop} />
+          <InvoiceRow
+            key={invoice.id}
+            invoice={invoice}
+            showWorkshop={showWorkshop}
+            detailPath={detailPath}
+          />
         ))}
       </tbody>
     </table>
   );
 }
 
-function InvoiceRow({ invoice, showWorkshop }: { invoice: Invoice; showWorkshop: boolean }) {
+function InvoiceRow({
+  invoice,
+  showWorkshop,
+  detailPath,
+}: {
+  invoice: Invoice;
+  showWorkshop: boolean;
+  detailPath?: string;
+}) {
   return (
     <tr className="border-t border-slate-100">
       <td className="px-3 py-2">
@@ -68,6 +89,13 @@ function InvoiceRow({ invoice, showWorkshop }: { invoice: Invoice; showWorkshop:
       <td className="px-3">
         <InvoiceStatusBadge invoice={invoice} />
       </td>
+      {detailPath && (
+        <td className="px-3 text-right">
+          <Link to={`${detailPath}/${invoice.id}`} className="text-blue-700 hover:underline">
+            Details
+          </Link>
+        </td>
+      )}
     </tr>
   );
 }
