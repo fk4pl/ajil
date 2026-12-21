@@ -172,21 +172,21 @@ against the code and the PNGs regenerated.
   (`feature/setup`) to PR #6 (`feature/reminders`). The quality work is on `feature/quality`
   and is not merged yet.
 - Commit messages follow Conventional Commits.
-- **Open:** every commit so far comes from one account (`fk4pl`). If other members contributed,
-  their work must appear under their own Git identity or be described in `docs/CONTRIBUTIONS.md`
-  by the team. Their rows are `[TO BE COMPLETED BY TEAM]`.
+- Commits come from more than one account (`fk4pl`, `Ademozy`, `berathendrxx`); `git shortlog -sn`
+  shows each member's share.
+- **Open:** the member rows of `docs/CONTRIBUTIONS.md` are still `[TO BE COMPLETED BY TEAM]`.
 
 ## 8. Deliverables
 
 | Deliverable | Where | Status |
 |-------------|-------|--------|
 | SRS | `docs/SRS.md`: purpose, scope, FR-01…FR-36, NFR-01…NFR-17, UC-01…UC-09 | Met |
-| Stakeholder findings | `docs/SRS.md` §3.2 | **Open**: `[TO BE COMPLETED BY TEAM]` with real interviews |
+| Stakeholder findings | `docs/SRS.md` §3.2: desk research, review of existing solutions, needs SN-01…SN-08 linked to FRs | Partly met: no interviews were made; validating the needs is the stated next step (§3.2.6) |
 | Design document | `docs/DESIGN.md`, `docs/DECISIONS.md`, `docs/uml/` | Met |
 | Source code | `apps/api`, `apps/web`; `npm run lint` and `npm run format:check` are clean | Met |
 | Test report | `docs/TEST_REPORT.md` (generated) | Met |
 | README and user guide | `README.md`: installation, configuration, running, demo users, guide screen by screen | Partly met: screenshots are `[SCREENSHOT: …]` placeholders |
-| Industry visit summary | `docs/INDUSTRY_VISIT.md` | **Open**: template, `[TO BE COMPLETED BY TEAM]` |
+| Industry visit summary | `docs/INDUSTRY_VISIT.md` | Not applicable: the file states that no visit was made and points to SRS §3.2 |
 | Demo script | `docs/DEMO_SCRIPT.md` | Met |
 | Team contributions | `docs/CONTRIBUTIONS.md` | Partly met (see 7) |
 
