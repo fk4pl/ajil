@@ -1,47 +1,44 @@
 # Software Requirements Specification (SRS): Ajil
 
-Version 1.1. The functional and non-functional requirements below describe what the
-code in this repository does; each one names where it is implemented and how it is tested, so
-it can be checked. The stakeholder findings (section 3.2) come from the project brief, desk
-research and a review of existing solutions; no interviews were carried out.
+Version 1.1. The requirements below describe what the code in this repository does. Each one names
+where it is implemented and how it is tested. The stakeholder findings (section 3.2) come from the
+project brief, desk research and a review of existing solutions; no interviews were carried out.
 
 ## 1. Introduction
 
 ### 1.1 Purpose
 
-This document specifies the requirements of Ajil, a web application that records trade credit
-between an automotive spare-parts supplier and the repair workshops that buy from it on account.
-It is written for the project team, the instructor and anyone who installs or tests the system.
+This document lists the requirements of Ajil, a web application that records trade credit between
+an automotive spare-parts supplier and the repair workshops that buy from it on account. It is for
+the project team, the instructor and anyone who installs or tests the system.
 
 ### 1.2 Scope
 
-Ajil is a digital credit ledger (the traditional "veresiye defteri"). Workshops browse the
-catalogue, place orders on credit and follow their invoices and account statement. The supplier
-approves orders after a credit check, records deliveries (which create invoices), payments and
-returns, and changes credit limits and the credit policy. The system reminds workshops of
-invoices that are due soon or overdue.
+Ajil is a digital credit ledger (the traditional "veresiye defteri"). Workshops order on credit and
+follow their invoices and statement. The supplier approves orders after a credit check, records
+deliveries (which create invoices), payments and returns, and changes credit limits and the credit
+policy. The system reminds workshops of invoices that are due soon or overdue.
 
 In scope: one supplier, several workshops, the order → delivery → invoice → payment / return
 cycle, credit checks, reminders and reports.
 
-Out of scope: lending money or guaranteeing repayment (the supplier extends the credit, Ajil keeps
-the record), real payment or shipping integrations (payments and deliveries are recorded by
-hand), stock management, user self-registration and user management screens (users come from
-the seed data).
+Out of scope: lending money or guaranteeing repayment (the supplier gives the credit, Ajil keeps the
+record), real payment or shipping integrations (payments and deliveries are entered by hand), stock
+management and user self-registration (a supplier admin adds new workshops and staff users).
 
 ### 1.3 Definitions and abbreviations
 
-- **Kuruş**: 1/100 of a Turkish lira. Every amount is stored as an integer number of kuruş.
-- **Ledger**: the append-only list of `LedgerEntry` rows of a workshop. Debits (invoices) are
-  positive, credits (payments, return credits) negative.
+- **Kuruş**: 1/100 of a Turkish lira. Every amount is stored as a whole number of kuruş.
+- **Ledger**: the append-only list of a workshop's entries. Invoices are positive; payments and
+  return credits are negative.
 - **Balance**: the sum of a workshop's ledger entries; what the workshop owes.
-- **Exposure**: balance + total of approved orders not yet delivered.
+- **Exposure**: balance + approved orders not yet delivered.
 - **Available credit**: credit limit − exposure.
-- **Open amount** of an invoice: amount − payment allocations − return credit allocations.
-- **Advance**: the part of a payment not allocated to any invoice; it pays later invoices.
-- **Credit policy**: a versioned set of rules (payment term, maximum overdue days before an
-  account is held, due-soon reminder days).
-- **FIFO**: first in, first out; here, the invoice with the oldest due date is paid first.
+- **Open amount** of an invoice: amount − payments − return credits applied to it.
+- **Advance**: the part of a payment not used for any invoice; it pays later invoices.
+- **Credit policy**: a versioned set of rules (payment term, overdue days before an account is
+  held, due-soon reminder days).
+- **FIFO**: first in, first out; the invoice with the oldest due date is paid first.
 - FR: functional requirement. NFR: non-functional requirement. JWT: JSON Web Token.
 
 ### 1.4 References
@@ -56,20 +53,19 @@ the seed data).
 
 ### 2.1 Product perspective
 
-Ajil is a standalone web application: a React single-page app (`apps/web`) talks to a NestJS
-REST API (`apps/api`, prefix `/api`) that stores its data in PostgreSQL 16 through Prisma. It
-replaces a paper or spreadsheet credit book.
+Ajil is a standalone web application. A React app (`apps/web`) talks to a NestJS REST API
+(`apps/api`, under `/api`), which stores the data in PostgreSQL 16. It replaces a paper or
+spreadsheet credit book.
 
 ### 2.2 User classes and characteristics
 
 - **Workshop user** (`WORKSHOP`): the owner or staff of a repair workshop. Uses the catalogue,
-  cart, own orders, invoices, account statement, returns and notifications. Sees only the data
-  of their own workshop.
-- **Supplier staff** (`SUPPLIER_STAFF`): approves and rejects orders, records deliveries,
-  payments and returns, manages products, and sees the dashboard and credit accounts.
-- **Supplier admin** (`SUPPLIER_ADMIN`): everything staff can do, plus changing credit limits
-  and payment terms, changing a workshop's status, adding credit policy versions, managing users
-  (opening workshops, adding staff) and running the reminder job by hand.
+  cart, orders, invoices, statement, returns and notifications. Sees only their own workshop's data.
+- **Supplier staff** (`SUPPLIER_STAFF`): approves and rejects orders, records deliveries, payments
+  and returns, manages products, and sees the dashboard and credit accounts.
+- **Supplier admin** (`SUPPLIER_ADMIN`): everything staff can do, plus credit limits and payment
+  terms, workshop status, credit policy versions, users (new workshops and staff) and running the
+  reminder job by hand.
 - **Scheduler**: the daily reminder job (not a person).
 
 ### 2.3 Operating environment
@@ -80,17 +76,18 @@ replaces a paper or spreadsheet credit book.
 ### 2.4 Constraints
 
 - Object-oriented TypeScript with NestJS on the server; React on the client.
-- Money is stored only as integers (kuruş); no floating point or decimal types.
+- Money is stored only as whole numbers (kuruş); no floating point or decimal types.
 - The ledger is append-only, enforced by a database trigger.
-- Balances are always derived from the ledger; no balance column.
+- Balances are always calculated from the ledger; there is no balance column.
 - English for code, UI and documentation.
 
 ### 2.5 Assumptions and dependencies
 
 - One supplier uses the system; all workshops buy from it.
 - Payments and deliveries happen outside the system and are entered by supplier users.
-- Users and workshops are created by the seed script (there is no registration screen).
-- Time-based rules (due dates, reminders) use the Europe/Istanbul calendar day.
+- A supplier admin adds new workshops and staff users on the Users screen; there is no
+  self-registration. The demo users come from the seed script.
+- Dates (due dates, reminders) use the Europe/Istanbul calendar day.
 
 ## 3. Stakeholders
 
@@ -105,13 +102,16 @@ replaces a paper or spreadsheet credit book.
 
 #### 3.2.1 Method
 
-No interviews, surveys or site visits were carried out for this project. The stakeholder analysis is based on three sources:
+We did not carry out interviews, surveys or site visits. The analysis uses three sources:
 
-1. **Project brief.** The project description provided by the course instructor defines the main stakeholders (a spare-parts supplier and its workshop customers), the core problem (tracking credit purchases, available credit, unpaid invoices, returns and repayments) and the initial scope (one supplier, credit extended by the supplier, Ajil neither lends nor guarantees repayment).
-2. **Desk research (secondary sources).** Published research and industry reporting on trade credit, late payment and credit sales, with a focus on small businesses and on the Turkish automotive aftermarket.
-3. **Review of existing solutions.** Publicly available descriptions of Turkish "veresiye defteri" (credit book) and "cari hesap" (current account) applications.
+1. **Project brief:** the instructor's description of the stakeholders, the problem and the scope.
+2. **Desk research:** published research and industry news on trade credit and late payment,
+   focused on small businesses and the Turkish automotive aftermarket.
+3. **Review of existing solutions:** public descriptions of Turkish "veresiye defteri" and "cari
+   hesap" apps.
 
-The findings below are therefore assumptions supported by secondary evidence, not validated user needs. Section 3.2.6 lists the limitations.
+The findings are therefore assumptions backed by secondary sources, not validated user needs
+(see 3.2.6).
 
 #### 3.2.2 Stakeholders
 
@@ -125,26 +125,39 @@ The findings below are therefore assumptions supported by secondary evidence, no
 #### 3.2.3 Findings from desk research
 
 **F1. Trade credit is a financial service provided by the supplier.**
-Trade credit is the agreed deferral of payment to a later date. A large share of business-to-business trade uses it, and research describes it as a financial service that suppliers provide to their buyers, making every supplier that sells on credit partly a credit provider (ACCA, *Ending Late Payment Part 1*; British Business Bank, *Trade Credit: A Literature Review*).
-*Implication for Ajil:* The supplier must be able to set and change credit limits and credit rules, and every credit decision must be recorded and explainable.
+Much business-to-business trade is paid later on agreed terms, so a supplier that sells on credit
+is partly a credit provider (ACCA, *Ending Late Payment Part 1*; British Business Bank, *Trade
+Credit: A Literature Review*).
+*For Ajil:* the supplier sets and changes credit limits and rules, and every credit decision is
+recorded and explainable.
 
 **F2. Late payment causes cash-flow problems, especially for small firms.**
-Studies on SMEs report that late payment by buyers is a major source of financial risk, and that small firms are less able to absorb it (Paul and Boden, 2011; Howorth and Wilson, 1998). A 2019 PYMNTS survey found that most firms receiving more than half of their payments late experience frequent cash-flow problems, and that firms paid late tend to pay their own suppliers late in turn.
-*Implication for Ajil:* Overdue invoices must be visible to the supplier at a glance, customers should be reminded before and after the due date, and a seriously overdue customer should not receive new credit automatically.
+Late payment is a major risk for SMEs, and small firms absorb it less easily (Paul and Boden,
+2011; Howorth and Wilson, 1998). Most firms that get more than half of their payments late have
+frequent cash-flow problems, and they tend to pay their own suppliers late (PYMNTS, 2019).
+*For Ajil:* overdue invoices are visible at a glance, customers are reminded before and after the
+due date, and a seriously overdue customer gets no new credit automatically.
 
 **F3. Payment terms are getting longer in Turkey, and parts sellers finance the gap.**
-Turkish business press reports that average payment terms in fast-moving consumer goods grew from roughly 45–60 days in 2021 to 60–95 days in 2025 (Capital, "Satış var tahsilat yok"). Representatives of spare-parts sellers say they sell on deferred terms while having to pay importers and wholesalers in cash (Posta, 2025), and cash-flow problems have been reported as the most important issue in the automotive aftermarket (CNN Türk).
-*Implication for Ajil:* The supplier needs accurate exposure figures (balance plus approved but undelivered orders) before approving new credit, and payment terms must be configurable per customer.
+Average payment terms in fast-moving consumer goods grew from about 45–60 days in 2021 to 60–95 days
+in 2025 (Capital). Spare-parts sellers sell on credit but pay their suppliers in cash (Posta, 2025),
+and cash flow is reported as the biggest issue in the automotive aftermarket (CNN Türk).
+*For Ajil:* the supplier needs accurate exposure before approving new credit, and payment terms are
+set per customer.
 
 **F4. Traditional credit books are informal and error-prone.**
-Reporting on small shopkeepers describes paper "veresiye" books that rely on mutual trust and often turn into records of unrecoverable debt (CNN Türk, "Veresiye defterleri kayıp defterine dönüşüyor"). Software vendors present digital credit programs as a replacement for the paper book, organised around current accounts and debt ageing (Paraşüt blog, "Veresiye Programı").
-*Implication for Ajil:* Records must be structured, chronological and protected against silent changes, and balances must be calculated by the system rather than by hand.
+Paper "veresiye" books rely on trust and often end as records of unpaid debt (CNN Türk). Software
+vendors offer digital credit programs as a replacement (Paraşüt).
+*For Ajil:* records are structured, in date order and protected against silent changes, and the
+system calculates the balances.
 
 #### 3.2.4 Review of existing solutions
 
-We reviewed the public store and vendor descriptions of several Turkish applications: Dijital Veresiye Defteri, FlexHesap, Cari Hesap Defteri, AKINSOFT Cari Takip and Paraşüt. According to these descriptions, they let a business create customer accounts, record debts, collections and payments, and view balances and account movements; some also offer stock tracking, multi-currency balances and debt-ageing reports.
-
-Based on the descriptions we reviewed, these products are mainly single-sided tools kept by the seller. We did not see the following combination described in them, and it forms the focus of Ajil:
+We read the public descriptions of Dijital Veresiye Defteri, FlexHesap, Cari Hesap Defteri,
+AKINSOFT Cari Takip and Paraşüt. They let a business keep customer accounts, record debts and
+payments, and see balances; some also track stock, currencies and debt ageing. They are mainly
+one-sided tools kept by the seller. We did not see the following combination in them, and it is
+the focus of Ajil:
 
 | Need | Typical credit-book app (as described) | Ajil |
 |---|---|---|
@@ -154,7 +167,7 @@ Based on the descriptions we reviewed, these products are mainly single-sided to
 | Protection of financial history | Not described | Append-only ledger enforced by a database trigger |
 | Changing credit rules without rewriting history | Not described | Versioned credit policy and limit history |
 
-This comparison is limited to publicly available descriptions; we did not test these products.
+We did not test these products.
 
 #### 3.2.5 Stakeholder needs and how Ajil addresses them
 
@@ -171,11 +184,12 @@ This comparison is limited to publicly available descriptions; we did not test t
 
 #### 3.2.6 Limitations
 
-- No primary data was collected. The needs above have not been validated with real suppliers or workshops.
-- Desk research sources are partly international (UK and US studies) and may not fully reflect Turkish practice.
-- The review of existing solutions is based on public descriptions only.
+- No primary data was collected. The needs above are not validated with real suppliers or workshops.
+- Some desk research sources are from the UK and the US and may not fully match Turkish practice.
+- The review of existing solutions uses public descriptions only.
 
-**Next step:** Validate SN-01 to SN-08 with at least one spare-parts supplier and a few workshop owners, and adjust priorities based on their feedback.
+**Next step:** Check SN-01 to SN-08 with at least one spare-parts supplier and a few workshop
+owners, and change the priorities based on their feedback.
 
 #### 3.2.7 References
 
@@ -193,191 +207,181 @@ This comparison is limited to publicly available descriptions; we did not test t
 
 ## 4. Functional requirements
 
-Each requirement lists the main API endpoint(s) (all under `/api`) and the tests that check it
-(unit spec files under `apps/api/src`, integration specs under `apps/api/test`).
+Each requirement names the main API endpoint (all under `/api`) and the tests that check it (unit
+specs in `apps/api/src`, integration specs in `apps/api/test`).
 
 ### 4.1 Authentication and authorization
 
-- **FR-01** Users log in with email and password; on success the server sets a JWT in an
-  httpOnly cookie. Unknown email and wrong password give the same 401 error.
-  `POST auth/login`, `POST auth/logout`, `GET auth/me`. Tests: `auth.e2e-spec.ts`,
-  `auth.service.spec.ts`.
-- **FR-02** Every endpoint except login and logout requires a valid login (401 otherwise).
-  Tests: `security.e2e-spec.ts`, `jwt-auth.guard.spec.ts`.
-- **FR-03** Each endpoint allows only the roles listed in section 2.2 (403 otherwise).
-  Tests: `roles.guard.spec.ts` and the 403 cases in every integration spec.
-- **FR-04** A workshop user sees only their own workshop's orders, invoices, payments, returns,
-  statement and notifications; asking for another workshop's record returns 403 and lists are
-  always limited to the own workshop. Tests: "returns 403 when a workshop opens another
-  workshop's …" cases in `orders`, `invoicing`, `payments`, `returns`, `notifications` specs.
+- **FR-01** Users log in with email and password; the server then sets a login cookie. A wrong
+  email or password gives the same 401 error. `POST auth/login`, `POST auth/logout`,
+  `GET auth/me`. Tests: `auth.e2e-spec.ts`, `auth.service.spec.ts`.
+- **FR-02** Every endpoint except login and logout needs a login (401 otherwise). Tests:
+  `security.e2e-spec.ts`, `jwt-auth.guard.spec.ts`.
+- **FR-03** Each endpoint allows only the roles in section 2.2 (403 otherwise). Tests:
+  `roles.guard.spec.ts` and the 403 cases in every integration spec.
+- **FR-04** A workshop user sees only their own workshop's data; another workshop's record returns
+  403. Tests: the "returns 403 when a workshop opens another workshop's …" cases in the `orders`,
+  `invoicing`, `payments`, `returns` and `notifications` specs.
 
 ### 4.2 Catalogue
 
-- **FR-05** Users search products by text (name, SKU, brand, compatibility) and filter by brand.
-  Workshops see only active products. `GET catalog/products`, `GET catalog/products/:id`.
-  Tests: `catalog.e2e-spec.ts`.
-- **FR-06** Supplier users create products and change price, details and active status; a SKU is
-  unique (409). `POST catalog/products`, `PATCH catalog/products/:id`. Tests: `catalog.e2e-spec.ts`.
+- **FR-05** Users search products by text and filter by brand. Workshops see only active products.
+  `GET catalog/products`, `GET catalog/products/:id`. Tests: `catalog.e2e-spec.ts`.
+- **FR-06** Supplier users create products and change their price, details and active status; a SKU
+  must be unique (409). `POST catalog/products`, `PATCH catalog/products/:id`. Tests:
+  `catalog.e2e-spec.ts`.
 
 ### 4.3 Orders and credit approval
 
-- **FR-07** A workshop places an order on credit (1–50 lines, quantities 1–10,000); unit prices
-  are copied from the catalogue at order time. Discontinued products and duplicate lines are
-  refused, and so is an order total too large to store. `POST orders`. Tests: `orders.e2e-spec.ts`,
-  `order.spec.ts`.
+- **FR-07** A workshop places an order on credit (1–50 lines, quantities 1–10,000). Prices are
+  copied from the catalogue at order time. Discontinued products, duplicate lines and a total too
+  large to store are refused. `POST orders`. Tests: `orders.e2e-spec.ts`, `order.spec.ts`.
 - **FR-08** Before ordering, the workshop sees a credit preview: limit, balance, approved but not
-  delivered, exposure, available credit. `GET orders/credit-preview`.
-- **FR-09** A workshop cancels its own order while it is pending. `POST orders/:id/cancel`.
-- **FR-10** Supplier users see a rule-by-rule credit check of a pending order without deciding.
+  delivered, exposure and available credit. `GET orders/credit-preview`.
+- **FR-09** A workshop cancels its own pending order. `POST orders/:id/cancel`.
+- **FR-10** Supplier users see the rule-by-rule credit check of a pending order without deciding.
   `GET orders/:id/credit-check`.
-- **FR-11** Approval runs the credit rules in order: the workshop is `ACTIVE`
-  (`AccountStatusRule`), no invoice is overdue by more than the policy's
-  `maxOverdueDaysBeforeHold` (`OverdueInvoiceRule`), and the order total ≤ available credit
-  (`CreditLimitRule`). If all pass the order is approved, otherwise it is rejected with the
-  reason of the failed rule. `POST orders/:id/approve`. Tests: `credit-rules.spec.ts`,
-  `orders.e2e-spec.ts`.
-- **FR-12** Supplier users reject a pending order manually with a reason. `POST orders/:id/reject`.
-- **FR-13** Every approval and rejection stores who decided, when, the policy version and a
-  snapshot of limit, exposure, available credit and each rule's result. Tests:
-  "approves when the limit is sufficient and stores an explainable snapshot".
+- **FR-11** Approval runs the credit rules in order: the workshop is active (`AccountStatusRule`),
+  no invoice is overdue longer than the policy allows (`OverdueInvoiceRule`), and the order total
+  fits in the available credit (`CreditLimitRule`). If all pass, the order is approved; otherwise
+  it is rejected with the reason of the failed rule. `POST orders/:id/approve`. Tests:
+  `credit-rules.spec.ts`, `orders.e2e-spec.ts`.
+- **FR-12** Supplier users reject a pending order by hand with a reason. `POST orders/:id/reject`.
+- **FR-13** Every decision stores who decided, when, the policy version and a snapshot of limit,
+  exposure, available credit and each rule's result. Tests: "approves when the limit is sufficient
+  and stores an explainable snapshot".
 - **FR-14** Order status follows `PENDING_APPROVAL → APPROVED → DELIVERED`,
-  `PENDING_APPROVAL → REJECTED` or `PENDING_APPROVAL → CANCELLED`; any other transition is
-  refused with 409. Tests: `order-state.spec.ts`, `order.spec.ts`, 409 cases in the integration
-  specs.
+  `PENDING_APPROVAL → REJECTED` or `PENDING_APPROVAL → CANCELLED`; any other move returns 409.
+  Tests: `order-state.spec.ts`, `order.spec.ts` and the 409 cases in the integration specs.
 
 ### 4.4 Delivery, invoicing and ledger
 
-- **FR-15** Supplier users record the delivery of an approved order (date not in the future and not
-  before the approval). This creates an invoice with the order's lines,
-  `dueDate = deliveredAt + paymentTermDays` and the next consecutive number, plus an `INVOICE`
-  ledger entry (+amount). `POST orders/:id/deliver`. Tests: `invoicing.e2e-spec.ts`.
-- **FR-16** Users list and open invoices with the derived status `OPEN`, `PARTIALLY_PAID`,
-  `PAID` or `OVERDUE` and the open amount, and filter by status. `GET invoices`,
-  `GET invoices/:id`. Tests: `invoice.spec.ts`, `invoicing.e2e-spec.ts`.
-- **FR-17** Users see an account statement: date, description, debit, credit and running
-  balance; the closing balance equals the ledger sum. Supplier users open the statement of any
-  workshop from the Workshops & credit screen. `GET ledger/statement` (`?workshopId=` for
-  supplier users). Tests: `statement.spec.ts`, `invoicing.e2e-spec.ts`.
-- **FR-18** Ledger entries are never updated or deleted; corrections are `REVERSAL` entries.
-  Tests: `ledger-append-only.e2e-spec.ts`, `ledger-entry-factory.spec.ts`.
+- **FR-15** Supplier users record the delivery of an approved order (the date may not be in the
+  future or before the approval). This creates a numbered invoice with the order's lines, a due
+  date of delivery date + payment term, and an `INVOICE` ledger entry. `POST orders/:id/deliver`.
+  Tests: `invoicing.e2e-spec.ts`.
+- **FR-16** Users list and open invoices with their status (`OPEN`, `PARTIALLY_PAID`, `PAID`,
+  `OVERDUE`) and open amount, and filter by status. `GET invoices`, `GET invoices/:id`. Tests:
+  `invoice.spec.ts`, `invoicing.e2e-spec.ts`.
+- **FR-17** Users see an account statement: date, description, debit, credit and running balance;
+  the last balance equals the ledger sum. Supplier users open any workshop's statement from the
+  Workshops & credit screen. `GET ledger/statement`. Tests: `statement.spec.ts`,
+  `invoicing.e2e-spec.ts`.
+- **FR-18** Ledger entries are never changed or deleted; corrections are `REVERSAL` entries. Tests:
+  `ledger-append-only.e2e-spec.ts`, `ledger-entry-factory.spec.ts`.
 
 ### 4.5 Payments
 
-- **FR-19** Supplier users record a payment (workshop, amount, method, optional reference and
-  date not in the future). A `PAYMENT` ledger entry (−amount) is added. `POST payments`.
-  Tests: `payments.e2e-spec.ts`.
-- **FR-20** The payment is allocated to open invoices oldest due date first (FIFO); the rest is
-  kept as an advance. Tests: `fifo-allocation.strategy.spec.ts`, `payments.e2e-spec.ts`.
-- **FR-21** An advance is applied to the next invoice when it is issued, in the same transaction
-  as the delivery. Tests: "applies the advance to the next invoice when it is delivered".
-- **FR-22** Users list and open payments with their allocations. `GET payments`,
+- **FR-19** Supplier users record a payment (workshop, amount, method, optional reference, and a
+  date not in the future). A `PAYMENT` ledger entry is added. `POST payments`. Tests:
+  `payments.e2e-spec.ts`.
+- **FR-20** The payment pays the open invoices oldest due date first (FIFO); the rest is kept as an
+  advance. Tests: `fifo-allocation.strategy.spec.ts`, `payments.e2e-spec.ts`.
+- **FR-21** An advance pays the next invoice as soon as it is issued. Tests: "applies the advance
+  to the next invoice when it is delivered".
+- **FR-22** Users list and open payments with the invoices they paid. `GET payments`,
   `GET payments/:id`, `GET payments/workshops`.
 
 ### 4.6 Returns
 
-- **FR-23** A workshop requests a return of parts from one of its invoices; the quantity per line
-  may not exceed invoiced − already returned (including pending requests). `POST returns`,
+- **FR-23** A workshop requests a return of parts from one of its invoices. The quantity per line
+  may not exceed invoiced − already returned (pending requests count too). `POST returns`,
   `GET returns/invoices/:invoiceId/returnable`. Tests: `product-return.spec.ts`,
   `returns.e2e-spec.ts`.
-- **FR-24** Supplier users approve or reject (with a reason) a requested return, and mark an
-  approved return as received; other transitions are refused with 409. `POST returns/:id/approve`,
-  `/reject`, `/receive`. Tests: `return-state.spec.ts`, `returns.e2e-spec.ts`.
-- **FR-25** Receiving a return adds a `RETURN_CREDIT` ledger entry (−amount) and applies the credit
-  to its own invoice first, then to other open invoices (FIFO); the rest is applied to later
-  invoices. Tests: `return-credit.spec.ts`, `returns.e2e-spec.ts`.
+- **FR-24** Supplier users approve or reject (with a reason) a return request, and mark an approved
+  return as received; other moves return 409. `POST returns/:id/approve`, `/reject`, `/receive`.
+  Tests: `return-state.spec.ts`, `returns.e2e-spec.ts`.
+- **FR-25** Receiving a return adds a `RETURN_CREDIT` ledger entry. The credit goes to its own
+  invoice first, then to other open invoices (FIFO); the rest pays later invoices. Tests:
+  `return-credit.spec.ts`, `returns.e2e-spec.ts`.
 
 ### 4.7 Credit limits and policy
 
-- **FR-26** Supplier admins change a workshop's credit limit and payment term with a reason; the
-  old and new values, the reason and the user are kept as history (unchanged terms → 422).
-  Supplier users read the history. A new term applies only to invoices issued afterwards.
+- **FR-26** Supplier admins change a workshop's credit limit and payment term with a reason. The
+  old and new values, the reason and the user are kept as history (no change → 422), and supplier
+  users can read it. A new term applies only to later invoices.
   `PATCH credit/accounts/:workshopId/limit`, `GET credit/accounts/:workshopId/limit-history`.
   Tests: `credit.e2e-spec.ts`.
 - **FR-27** Supplier admins add a credit policy version (default payment term for new accounts,
-  maximum overdue days before hold, due-soon reminder days) that takes effect now or later, never in
-  the past; old versions are not changed. `GET credit/policies`, `POST credit/policies`.
-  Tests: `policy-version.spec.ts`, `credit.e2e-spec.ts`.
-- **FR-28** Limit and policy changes do not change the due dates of existing invoices.
-  Tests: "does not change existing invoices; the new limit applies to later credit checks".
+  overdue days before hold, due-soon reminder days). It starts now or later, never in the past, and
+  old versions do not change. `GET credit/policies`, `POST credit/policies`. Tests:
+  `policy-version.spec.ts`, `credit.e2e-spec.ts`.
+- **FR-28** Limit and policy changes do not change the due dates of existing invoices. Tests: "does
+  not change existing invoices; the new limit applies to later credit checks".
 - **FR-34** Supplier admins change a workshop's status (`ACTIVE`, `ON_HOLD`, `BLOCKED`) with a
-  reason, written to the audit log; only an `ACTIVE` workshop's orders pass `AccountStatusRule`.
+  reason, which goes to the audit log. Only an active workshop's orders pass `AccountStatusRule`.
   `PATCH credit/accounts/:workshopId/status`. Tests: `workshop-status.service.spec.ts`,
   `credit.e2e-spec.ts`.
 
 ### 4.11 User management
 
-- **FR-35** Supplier admins list all users (without password hashes) and add supplier staff
-  users. `GET users`, `POST users/staff`. Tests: `user-management.service.spec.ts`,
-  `users.e2e-spec.ts`.
-- **FR-36** Supplier admins open a workshop: the workshop, its credit account with the first limit
-  and the payment term of the policy in force, the first terms-history row and its first login
-  user are created in one transaction. A used email or tax number → 409; other roles → 403.
-  `POST users/workshops`. Tests: `user-management.service.spec.ts`, `users.e2e-spec.ts`.
+- **FR-35** Supplier admins list all users (without passwords) and add supplier staff users.
+  `GET users`, `POST users/staff`. Tests: `user-management.service.spec.ts`, `users.e2e-spec.ts`.
+- **FR-36** Supplier admins open a workshop. The workshop, its credit account (first limit and the
+  current policy's payment term), the first history row and its first user are created together.
+  A used email or tax number → 409; other roles → 403. `POST users/workshops`. Tests:
+  `user-management.service.spec.ts`, `users.e2e-spec.ts`.
 
 ### 4.8 Notifications and reminders
 
 - **FR-29** Workshop users are notified when an order is approved or rejected, an invoice is
-  issued, a payment is recorded and a return is decided or received. `GET notifications`,
+  issued, a payment is recorded, or a return is decided or received. `GET notifications`,
   `PATCH notifications/:id/read`. Tests: `domain-event-notification.listener.spec.ts`,
   `notifications.e2e-spec.ts`.
-- **FR-30** A daily job (08:00 Europe/Istanbul) creates reminders for invoices due within
-  `dueSoonReminderDays` days and for overdue invoices, at most one per invoice, user and day.
-  Supplier admins can run it by hand. `POST notifications/reminders/run`. Tests:
-  `invoice-reminder.spec.ts`, `reminder.service.spec.ts`, `notifications.e2e-spec.ts`.
+- **FR-30** A daily job (08:00 Istanbul time) creates reminders for invoices due soon and for
+  overdue invoices, at most one per invoice, user and day. Supplier admins can also run it by hand.
+  `POST notifications/reminders/run`. Tests: `invoice-reminder.spec.ts`,
+  `reminder.service.spec.ts`, `notifications.e2e-spec.ts`.
 
 ### 4.9 Reports
 
-- **FR-31** Supplier users see a dashboard: total receivables, overdue amount, number of pending
-  approvals and workshops using at least 80% of their limit. `GET reports/dashboard`.
-  Tests: `receivables.spec.ts`, `reports.e2e-spec.ts`.
+- **FR-31** Supplier users see a dashboard: total receivables, overdue amount, pending approvals and
+  workshops using at least 80% of their limit. `GET reports/dashboard`. Tests:
+  `receivables.spec.ts`, `reports.e2e-spec.ts`.
 - **FR-32** Supplier users see every workshop's credit account: limit, balance, approved not
-  delivered, exposure, available credit and usage. `GET reports/credit-accounts`.
-  Tests: `credit-usage.spec.ts`, `reports.e2e-spec.ts`.
+  delivered, exposure, available credit and usage. `GET reports/credit-accounts`. Tests:
+  `credit-usage.spec.ts`, `reports.e2e-spec.ts`.
 
 ### 4.10 Audit
 
-- **FR-33** Every significant action (order placed, approved, rejected, cancelled, delivered,
-  invoice issued, payment recorded, advance applied, return requested / decided / received,
-  limit, term, status and policy changes, users and workshops created, reminder runs) writes an `AuditLog` row with the actor, time and data,
-  in the same transaction as the action.
+- **FR-33** Every significant action (orders, deliveries, invoices, payments, advances, returns,
+  limit, term, status and policy changes, new users and workshops, reminder runs) writes an
+  `AuditLog` row with who, when and what, together with the action itself.
 
 ## 5. Non-functional requirements
 
-- **NFR-01 Money accuracy**: all amounts are integer kuruş handled by the immutable `Money` class;
-  no float or decimal type is used (`money.spec.ts`).
-- **NFR-02 Ledger integrity**: a PostgreSQL trigger refuses UPDATE and DELETE on `LedgerEntry`
+- **NFR-01 Money accuracy**: all amounts are whole kuruş, handled by the `Money` class; no float or
+  decimal types (`money.spec.ts`).
+- **NFR-02 Ledger integrity**: a database trigger blocks changes and deletes on the ledger
   (`ledger-append-only.e2e-spec.ts`).
-- **NFR-03 Derived balances**: balances and invoice statuses are always calculated from the
-  ledger and allocations; no stored balance or status column.
-- **NFR-04 Concurrency safety**: approvals, deliveries, payments and return receipts of one
-  workshop lock its `CreditAccount` row (`SELECT … FOR UPDATE`), so two simultaneous approvals
-  cannot exceed the limit and two payments cannot pay the same invoice twice (concurrency
-  integration tests).
-- **NFR-05 Explainability**: every credit decision can be explained afterwards from its stored
-  snapshot and policy version.
+- **NFR-03 Derived balances**: balances and invoice statuses are always calculated, never stored.
+- **NFR-04 Concurrency safety**: approvals, deliveries, payments and return receipts of one workshop
+  lock its credit account, so two approvals at the same time cannot exceed the limit and two
+  payments cannot pay the same invoice twice (concurrency integration tests).
+- **NFR-05 Explainability**: every credit decision can be explained later from its stored snapshot
+  and policy version.
 - **NFR-06 No retroactive rule changes**: policy and limit changes create new versions or history
   rows.
-- **NFR-07 Security, authentication**: passwords hashed with bcrypt; JWT in an httpOnly,
-  `SameSite=Lax` cookie (`Secure` in production); login limited to 5 attempts per minute per
-  client; same answer and timing for unknown email and wrong password.
-- **NFR-08 Security, authorization**: role and workshop checks on the server for every endpoint.
-- **NFR-09 Security, input validation**: every input is validated by DTO classes; unknown fields
-  are refused; ids must be UUIDs; invalid input returns 400.
-- **NFR-10 Security, error handling**: every error has the form `{ error: { code, message } }`;
-  unexpected errors return a generic 500 message and are logged only on the server.
-- **NFR-11 Security, configuration**: secrets live in `.env` (only `.env.example` is committed);
-  the server refuses to start without required settings or with a weak JWT secret in production;
-  helmet security headers; CORS limited to the web origin.
+- **NFR-07 Security, authentication**: passwords are hashed with bcrypt; the login token is in an
+  httpOnly cookie (HTTPS-only in production); at most 5 login attempts per minute; the same answer
+  and timing for a wrong email or a wrong password.
+- **NFR-08 Security, authorization**: the server checks the role and the workshop on every endpoint.
+- **NFR-09 Security, input validation**: every input is validated; unknown fields and invalid ids
+  are refused with 400.
+- **NFR-10 Security, error handling**: every error has the same `{ error: { code, message } }` form;
+  unexpected errors show a general message and are logged only on the server.
+- **NFR-11 Security, configuration**: secrets live in `.env` (only `.env.example` is committed); the
+  server does not start without the required settings or with a weak secret in production; security
+  headers; requests allowed only from the web app's address.
 - **NFR-12 Auditability**: who did what and when is recorded for every significant action.
-- **NFR-13 Maintainability**: layered architecture (controller, service, domain, repository),
-  one NestJS module per business area, design patterns Strategy, State, Observer, Repository and
-  Factory; ESLint and Prettier on the whole code base (`npm run lint`, `npm run format:check`).
-- **NFR-14 Testability**: domain classes have no Prisma or HTTP dependency; services are unit
-  tested with in-memory fake repositories; integration tests run against a separate database.
-- **NFR-15 Usability**: amounts are shown and accepted in Turkish format ("₺10.000,50"); each
-  role sees only its own screens; errors are shown as readable messages.
-- **NFR-16 Time handling**: "today", due-soon and overdue days are counted in the
-  Europe/Istanbul calendar.
+- **NFR-13 Maintainability**: layered architecture, one NestJS module per business area, the
+  Strategy, State, Observer, Repository and Factory patterns, and ESLint and Prettier on all code
+  (`npm run lint`, `npm run format:check`).
+- **NFR-14 Testability**: domain classes do not depend on the database or HTTP; services are unit
+  tested with in-memory fakes; integration tests use a separate database.
+- **NFR-15 Usability**: amounts are shown and typed in Turkish format ("₺10.000,50"); each role
+  sees only its own screens; errors are shown as readable messages.
+- **NFR-16 Time handling**: "today", due-soon and overdue days use the Europe/Istanbul calendar.
 - **NFR-17 Portability**: the development database runs in Docker Compose; all setup steps are in
   the README.
 
@@ -392,74 +396,57 @@ Source: `docs/uml/use-case.puml`.
 ### 6.2 Use-case descriptions
 
 **UC-01 Place order on credit** (actor: workshop user)
-- Precondition: logged in as a workshop user; the cart has at least one product.
-- Main flow: 1. The user opens the cart and sees the credit preview. 2. The user places the order.
-  3. The system copies the current prices, saves the order as `PENDING_APPROVAL` and writes an
-  audit record.
-- Alternative flows: a product is discontinued → 422; invalid quantity → 400; total too large → 422.
-- Postcondition: the order waits for approval. Related: FR-07, FR-08.
+- Main flow: the user checks the credit preview in the cart and places the order. It is saved with
+  the current prices and waits for approval.
+- Alternative flows: discontinued product or total too large → 422; invalid quantity → 400.
+- Related: FR-07, FR-08.
 
 **UC-02 Approve or reject order** (actor: supplier staff or admin)
-- Precondition: the order is `PENDING_APPROVAL`.
-- Main flow: 1. Staff opens the pending order and may view the credit check. 2. Staff presses
-  Approve. 3. The system locks the workshop's credit account, runs the credit rules, approves the
-  order, stores the snapshot, writes an audit record and notifies the workshop.
-- Alternative flows: a rule fails → the order is rejected with that rule's reason; staff rejects
-  manually with a reason; the order is not pending → 409.
-- Postcondition: the order is `APPROVED` or `REJECTED` with an explainable snapshot.
-  Related: FR-10 – FR-14. Sequence: `docs/uml/sequence-order-approval.puml`.
+- Main flow: staff opens a pending order, may view the credit check, and presses Approve. The
+  system runs the credit rules, approves the order, stores the snapshot and notifies the workshop.
+- Alternative flows: a rule fails → rejected with that rule's reason; staff rejects by hand with a
+  reason; the order is not pending → 409.
+- Related: FR-10 – FR-14. Sequence: `docs/uml/sequence-order-approval.puml`.
 
 **UC-03 Record delivery** (actor: supplier staff or admin)
-- Precondition: the order is `APPROVED`.
-- Main flow: 1. Staff records the delivery with an optional date and note. 2. The system moves the
-  order to `DELIVERED`, creates the delivery, the invoice and the `INVOICE` ledger entry, applies
-  any advance and unused return credit, and notifies the workshop.
+- Main flow: staff records the delivery of an approved order. The system creates the invoice and
+  its ledger entry, uses any advance or unused return credit, and notifies the workshop.
 - Alternative flows: the order is not approved → 409; date in the future or before approval → 422.
 - Related: FR-15, FR-21. Sequence: `docs/uml/sequence-delivery-invoice.puml`.
 
 **UC-04 Record payment** (actor: supplier staff or admin)
-- Main flow: 1. Staff chooses the workshop and enters amount, method, reference and date. 2. The
-  system locks the credit account, allocates the amount FIFO, saves the payment and its
-  allocations, adds the `PAYMENT` ledger entry and notifies the workshop.
+- Main flow: staff enters the workshop, amount, method, reference and date. The system pays the open
+  invoices FIFO, keeps any rest as an advance and notifies the workshop.
 - Alternative flows: invalid amount → 400; date in the future → 422; unknown workshop → 404.
-- Postcondition: invoice open amounts and the balance are lower; any rest is an advance.
-  Related: FR-19 – FR-22. Sequence: `docs/uml/sequence-payment.puml`.
+- Related: FR-19 – FR-22. Sequence: `docs/uml/sequence-payment.puml`.
 
 **UC-05 Request and process a return** (actors: workshop user, supplier staff)
-- Main flow: 1. The workshop chooses an invoice, enters quantities and a reason. 2. Staff approves
-  the request. 3. When the parts arrive, staff marks it received. 4. The system adds the
-  `RETURN_CREDIT` ledger entry and applies the credit to the invoice, then to other open invoices.
-- Alternative flows: quantity above the returnable quantity → 422; staff rejects with a reason;
-  illegal transition → 409; another workshop's invoice → 403.
+- Main flow: the workshop requests a return with quantities and a reason; staff approves it and
+  marks it received when the parts arrive. The system credits the invoice, then other open invoices.
+- Alternative flows: quantity too high → 422; staff rejects with a reason; illegal move → 409;
+  another workshop's invoice → 403.
 - Related: FR-23 – FR-25. Sequence: `docs/uml/sequence-return.puml`.
 
 **UC-06 View account statement** (actor: workshop user; supplier users for any workshop)
-- Main flow: the system lists the ledger entries in date order with debit, credit and running
-  balance, ending at the ledger balance. Related: FR-17.
+- Main flow: the system lists the ledger entries with debit, credit and running balance.
+  Related: FR-17.
 
 **UC-07 Change credit terms or status / add policy version** (actor: supplier admin)
-- Main flow: the admin enters a new limit and payment term with a reason, a new workshop status
-  with a reason, or new policy values with an optional start date. The system stores a history
-  row, the status or a new version and writes an audit record.
-- Alternative flows: start date in the past → 422; same limit and term, or same status → 422;
-  staff user → 403.
-- Postcondition: later credit checks use the new values; existing invoices are unchanged.
-  Related: FR-26 – FR-28, FR-34.
+- Main flow: the admin enters a new limit and term, a new status, or a new policy version. The
+  system saves it as history or a new version; existing invoices do not change.
+- Alternative flows: start date in the past or nothing changed → 422; staff user → 403.
+- Related: FR-26 – FR-28, FR-34.
 
 **UC-08 Create reminders** (actors: scheduler, supplier admin)
-- Main flow: the job reads the policy in force, finds invoices due within the reminder window or
-  overdue, and creates one notification per invoice, workshop user and day.
-- Alternative flows: no policy in force → 422; a second run on the same day creates nothing new.
+- Main flow: the job creates one notification per due-soon or overdue invoice, workshop user and day.
+- Alternative flows: no policy in force → 422; a second run on the same day creates nothing.
 - Related: FR-30. Sequence: `docs/uml/sequence-reminder-job.puml`.
 
 **UC-09 Open a workshop** (actor: supplier admin)
-- Main flow: the admin enters the workshop's name, tax number, phone, address and credit limit
-  and its first user's name, email and password. The system creates the workshop, its credit
-  account (payment term from the policy in force), the first terms-history row and the login in
-  one transaction and writes audit records.
-- Alternative flows: email or tax number already used → 409 and nothing is created; invalid
-  input → 400; staff or workshop user → 403.
-- Postcondition: the new user can log in and order up to the limit. Related: FR-35, FR-36.
+- Main flow: the admin enters the workshop's details, credit limit and first user. The system
+  creates them together; the user can then log in and order.
+- Alternative flows: email or tax number already used → 409; invalid input → 400; other roles → 403.
+- Related: FR-35, FR-36.
 
 ## 7. Appendices
 
