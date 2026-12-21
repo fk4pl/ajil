@@ -158,16 +158,16 @@ This comparison is limited to publicly available descriptions; we did not test t
 
 #### 3.2.5 Stakeholder needs and how Ajil addresses them
 
-| ID | Need | Source | Ajil feature |
-|---|---|---|---|
-| SN-01 | Approve credit only when the customer can carry it | Brief, F1, F3 | Credit check at approval (status, overdue, available credit) |
-| SN-02 | Understand why an order was approved or rejected | F1 | Rule-by-rule credit check snapshot stored on the order |
-| SN-03 | See what each customer owes and what is overdue | Brief, F2 | Supplier dashboard, invoices with derived status, statements |
-| SN-04 | Know own debt, due dates and available credit | Brief | Workshop statement, invoices, available-credit preview in the cart |
-| SN-05 | Be reminded before and after due dates | F2 | Daily reminder job and notifications |
-| SN-06 | Record partial payments and returns correctly | Brief, F4 | FIFO payment allocation, return flow with return credit |
-| SN-07 | Trust that records are not changed silently | Brief, F4 | Append-only ledger, audit log |
-| SN-08 | Change credit rules and limits over time | Brief, F1 | Versioned credit policy, limit and term history |
+| ID | Need | Source | Ajil feature | Requirements |
+|---|---|---|---|---|
+| SN-01 | Approve credit only when the customer can carry it | Brief, F1, F3 | Credit check at approval (status, overdue, available credit) | FR-10, FR-11, FR-34 |
+| SN-02 | Understand why an order was approved or rejected | F1 | Rule-by-rule credit check snapshot stored on the order | FR-10, FR-12, FR-13 |
+| SN-03 | See what each customer owes and what is overdue | Brief, F2 | Supplier dashboard, invoices with derived status, statements | FR-16, FR-17, FR-31, FR-32 |
+| SN-04 | Know own debt, due dates and available credit | Brief | Workshop statement, invoices, available-credit preview in the cart | FR-04, FR-08, FR-16, FR-17 |
+| SN-05 | Be reminded before and after due dates | F2 | Daily reminder job and notifications | FR-29, FR-30 |
+| SN-06 | Record partial payments and returns correctly | Brief, F4 | FIFO payment allocation, return flow with return credit | FR-19, FR-20, FR-21, FR-23, FR-24, FR-25 |
+| SN-07 | Trust that records are not changed silently | Brief, F4 | Append-only ledger, audit log | FR-18, FR-33 |
+| SN-08 | Change credit rules and limits over time | Brief, F1 | Versioned credit policy, limit and term history | FR-26, FR-27, FR-28 |
 
 #### 3.2.6 Limitations
 
