@@ -170,7 +170,7 @@ against the code and the PNGs regenerated.
 **Status: Met.**
 
 - Development happened on feature branches merged through pull requests, from PR #1
-  (`feature/setup`) to PR #14 (`docs/screenshots`).
+  (`feature/setup`) to PR #18 (`docs/plain-srs-readme`).
 - Commit messages follow Conventional Commits.
 - Commits are made with each member's own Git identity (`fk4pl`, `Ademozy`, `berathendrxx`,
   `lordkoyun`); `git shortlog -sn` shows each member's share.

@@ -11,7 +11,7 @@ feature was developed on its own branch and merged through a pull request (PR).
 |--------|--------|--------------------|
 | Muhammet Furkan Kaplan | `fk4pl` | Architecture; core business logic (credit, ledger, payments, returns, reminders, user management); test infrastructure |
 | Adem Özyılmaz | `Ademozy` | Date formatting; unread notification badge; 404 page; Software Design Document (SDD) |
-| Berat Eker | `berathendrxx` | SRS stakeholder analysis; industry visit note; statement CSV download; this document |
+| Berat Eker | `berathendrxx` | SRS stakeholder analysis; industry visit note; statement CSV download; this document; plain-English SRS |
 | Ali Can Kumru | `lordkoyun` | Printable invoice page; README screenshots and user guide |
 
 ## Contributions by member
@@ -41,17 +41,20 @@ Led: date formatting, the unread notification badge, the 404 page and the Softwa
 | Unread notification badge | Unread count next to **Notifications** in the sidebar, updated when a notification is marked read, with unit tests (D-60) | #12 (`feature/notification-badge`) |
 | 404 page | "Page not found" page with a link to the home page for unknown addresses (D-60) | #12 (`feature/notification-badge`) |
 | Software Design Document | `docs/DESIGN.md` restructured as an SDD with contents, purpose and scope, definitions and all UML diagrams embedded | #13 (`docs/sdd`) |
+| Plain SDD wording | `docs/DESIGN.md` rewritten in short sentences and plain English; shorter OOP/SOLID table | #17 (`docs/sdd-plain`) |
 
 ### Berat Eker (`berathendrxx`)
 
-Led: the SRS stakeholder analysis, the industry visit note, the statement CSV download and this document.
+Led: the SRS stakeholder analysis, the industry visit note, the statement CSV download, this document
+and the plain-English SRS.
 
 | Feature | What was built | Pull request |
 |---------|----------------|--------------|
 | SRS stakeholder analysis | Stakeholder analysis and findings from desk research in `docs/SRS.md`, stakeholder needs SN-01 to SN-08 linked to the functional requirements | #9 (`feature/stakeholder-analysis`) |
 | Industry visit note | `docs/INDUSTRY_VISIT.md` records that no industry visit was carried out | #9 (`feature/stakeholder-analysis`) |
 | Statement CSV download | **Download CSV** on the account statement (workshop and supplier view), UTF-8 BOM for Excel, with unit tests (D-58) | #10 (`feature/statement-csv`) |
-| Team contributions | This document; development phase names replaced with feature names in the documentation | #15 (`docs/contributions`) |
+| Team contributions | This document; development phase names replaced with feature names in the documentation | #15 (`docs/contributions`), #16 (`docs/contributions-lead`) |
+| Plain SRS wording | `docs/SRS.md` rewritten in short sentences and plain English; scope matched to the user management screen | #18 (`docs/plain-srs-readme`) |
 
 ### Ali Can Kumru (`lordkoyun`)
 
@@ -61,3 +64,4 @@ Led: the printable invoice page and the README screenshots and user guide.
 |---------|----------------|--------------|
 | Printable invoice page | Invoice detail page with a **Print** button; menu and buttons hidden when printing; unit tests (D-59) | #11 (`feature/invoice-print`) |
 | README screenshots and user guide | A screenshot of every screen in the README user guide (`docs/images/`) | #14 (`docs/screenshots`) |
+| Plain README wording | README overview and user guide rewritten in short sentences and plain English | #18 (`docs/plain-srs-readme`) |
