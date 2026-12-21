@@ -1,36 +1,55 @@
 # Team Contributions
 
-Each module was developed on a `feature/<short-name>` branch and merged through a pull request.
-Commits are made with each member's own Git identity, so `git log --author` and `git shortlog -sn`
-show individual contributions. The table below only lists work that is visible in the Git
-history; anything else must be filled in by the team.
+The project topic, the architecture, the technology choices and the important design decisions
+were made together by the whole team. We usually worked side by side; each commit is made with the
+Git identity of the member whose work it is, so `git log --author` and `git shortlog -sn` show
+each member's share. Every feature was developed on its own branch and merged through a pull
+request (PR).
 
 ## Members
 
-| Member | GitHub | Role in the project |
-|--------|--------|---------------------|
-| [TO BE COMPLETED BY TEAM: full name] | `fk4pl` | All source code, tests, UML and technical documentation (see below) |
-| [TO BE COMPLETED BY TEAM] | [TO BE COMPLETED BY TEAM] | [TO BE COMPLETED BY TEAM] |
-| [TO BE COMPLETED BY TEAM] | [TO BE COMPLETED BY TEAM] | [TO BE COMPLETED BY TEAM] |
+| Member | GitHub | Main contributions |
+|--------|--------|--------------------|
+| Muhammet Furkan Kaplan | `fk4pl` | Setup and architecture; orders and credit approval; invoicing and ledger; payments; returns; reminders and dashboard; user management; tests; technical documentation |
+| Adem Özyılmaz | `Ademozy` | Date formatting; unread notification badge; 404 page; Software Design Document (SDD) |
+| Berat Eker | `berathendrxx` | SRS stakeholder analysis; industry visit note; statement CSV download; this document |
+| Ali Can Kumru | `lordkoyun` | Printable invoice page; README screenshots and user guide |
 
-## Work by phase
+## Contributions by member
 
-| Phase | Module(s) | Branch / pull request | Responsible member |
-|-------|-----------|-----------------------|--------------------|
-| 0. Setup | Monorepo, Docker database, complete Prisma schema, ledger trigger, `Money`, repository interfaces, domain events, seed data, login and role guards, layout, test infrastructure, docs skeleton | `feature/setup`, PR #1 | `fk4pl` |
-| 1. Catalogue and orders | `catalog`, `orders`, `credit` (rules): State and Strategy patterns, credit-checked approval | `feature/orders`, PR #2 | `fk4pl` |
-| 2. Delivery, invoicing and ledger | `invoicing`, `ledger`: automatic invoicing, `LedgerEntryFactory`, statement, Observer listener | `feature/invoicing`, PR #3 | `fk4pl` |
-| 3. Payments | `payments`: `FifoAllocationStrategy`, advances | `feature/payments`, PR #4 | `fk4pl` |
-| 4. Returns | `returns`: return State pattern, quantity checks, return credit | `feature/returns`, PR #5 | `fk4pl` |
-| 5. Reminders and dashboard | `notifications`, `reports`, `credit` (policy versions, limit history) | `feature/reminders`, PR #6 | `fk4pl` |
-| 6. Quality and delivery | ESLint and Prettier, security review and fixes, missing tests, test report, UML check, README user guide, demo script, SRS, requirements checklist | `feature/quality` | `fk4pl` |
+### Muhammet Furkan Kaplan (`fk4pl`)
 
-## Work outside the repository
+| Feature | What was built | Pull request |
+|---------|----------------|--------------|
+| Setup and architecture | Monorepo, Docker database, complete Prisma schema, ledger trigger, `Money`, repository interfaces, domain events, seed data, login and role guards, layout, test infrastructure, docs skeleton | #1 (`feature/setup`) |
+| Orders and credit approval | `catalog`, `orders`, `credit`: products, cart, orders, State pattern for the order lifecycle, Strategy pattern for the credit rules, credit-checked approval and rejection | #2 (`feature/orders`) |
+| Invoicing and ledger | `invoicing`, `ledger`: deliveries, automatic invoices, `LedgerEntryFactory`, account statement, notification listener (Observer) | #3 (`feature/invoicing`) |
+| Payments | `payments`: payment recording, `FifoAllocationStrategy`, advances | #4 (`feature/payments`) |
+| Returns | `returns`: return requests, State pattern for the return lifecycle, quantity checks, return credit | #5 (`feature/returns`) |
+| Reminders and dashboard | `notifications`, `reports`, `credit`: daily reminder job, notifications, supplier dashboard, credit policy versions, limit history | #6 (`feature/reminders`) |
+| User management, tests and documentation | `users` module (staff users and new workshops), ESLint and Prettier, security review and fixes, missing tests, test report, UML check, README, demo script, SRS, requirements checklist | #7 (`feature/quality`) |
 
-The following deliverables are not in the Git history, so they are left for the team to record
-truthfully:
+### Adem Özyılmaz (`Ademozy`)
 
-- Stakeholder interviews and findings (`docs/SRS.md` section 3.2): [TO BE COMPLETED BY TEAM]
-- Industry visit (`docs/INDUSTRY_VISIT.md`): [TO BE COMPLETED BY TEAM]
-- Presentation and demo: [TO BE COMPLETED BY TEAM]
-- Reviews, testing by hand, screenshots for the README: [TO BE COMPLETED BY TEAM]
+| Feature | What was built | Pull request |
+|---------|----------------|--------------|
+| Date formatting | Shared `formatDate` / `formatDateTime` helpers with unit tests, plain dates read as local calendar days, every screen showing DD.MM.YYYY, regenerated test report | #8 (`feature/date-format`) |
+| Unread notification badge | Unread count next to **Notifications** in the sidebar, updated when a notification is marked read, with unit tests (D-60) | #12 (`feature/notification-badge`) |
+| 404 page | "Page not found" page with a link to the home page for unknown addresses (D-60) | #12 (`feature/notification-badge`) |
+| Software Design Document | `docs/DESIGN.md` restructured as an SDD with contents, purpose and scope, definitions and all UML diagrams embedded | #13 (`docs/sdd`) |
+
+### Berat Eker (`berathendrxx`)
+
+| Feature | What was built | Pull request |
+|---------|----------------|--------------|
+| SRS stakeholder analysis | Stakeholder analysis and findings from desk research in `docs/SRS.md`, stakeholder needs SN-01 to SN-08 linked to the functional requirements | #9 (`feature/stakeholder-analysis`) |
+| Industry visit note | `docs/INDUSTRY_VISIT.md` records that no industry visit was carried out | #9 (`feature/stakeholder-analysis`) |
+| Statement CSV download | **Download CSV** on the account statement (workshop and supplier view), UTF-8 BOM for Excel, with unit tests (D-58) | #10 (`feature/statement-csv`) |
+| Team contributions | This document; development phase names replaced with feature names in the documentation | `docs/contributions` |
+
+### Ali Can Kumru (`lordkoyun`)
+
+| Feature | What was built | Pull request |
+|---------|----------------|--------------|
+| Printable invoice page | Invoice detail page with a **Print** button; menu and buttons hidden when printing; unit tests (D-59) | #11 (`feature/invoice-print`) |
+| README screenshots and user guide | A screenshot of every screen in the README user guide (`docs/images/`) | #14 (`docs/screenshots`) |
