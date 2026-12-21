@@ -9,7 +9,7 @@
  *    describe/it names, and the coverage summary.
  *
  * Nothing in the report is typed by hand: if a test did not run, it is not
- * in the report. Re-run this script after every phase.
+ * in the report. Re-run this script after the tests change.
  */
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';

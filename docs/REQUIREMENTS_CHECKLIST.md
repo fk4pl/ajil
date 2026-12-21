@@ -167,15 +167,15 @@ against the code and the PNGs regenerated.
 
 ## 7. Git used throughout, with each member's contributions visible
 
-**Status: Partly met.**
+**Status: Met.**
 
 - Development happened on feature branches merged through pull requests, from PR #1
-  (`feature/setup`) to PR #6 (`feature/reminders`). The quality work is on `feature/quality`
-  and is not merged yet.
+  (`feature/setup`) to PR #14 (`docs/screenshots`).
 - Commit messages follow Conventional Commits.
-- Commits come from more than one account (`fk4pl`, `Ademozy`, `berathendrxx`); `git shortlog -sn`
-  shows each member's share.
-- **Open:** the member rows of `docs/CONTRIBUTIONS.md` are still `[TO BE COMPLETED BY TEAM]`.
+- Commits are made with each member's own Git identity (`fk4pl`, `Ademozy`, `berathendrxx`,
+  `lordkoyun`); `git shortlog -sn` shows each member's share.
+- `docs/CONTRIBUTIONS.md` lists the four members, the features each one built and the pull
+  requests they are in.
 
 ## 8. Deliverables
 
@@ -189,7 +189,7 @@ against the code and the PNGs regenerated.
 | README and user guide | `README.md`: installation, configuration, running, demo users, guide screen by screen with a screenshot of every screen (`docs/images/`) | Met |
 | Industry visit summary | `docs/INDUSTRY_VISIT.md` | Not applicable: the file states that no visit was made and points to SRS §3.2 |
 | Demo script | `docs/DEMO_SCRIPT.md` | Met |
-| Team contributions | `docs/CONTRIBUTIONS.md` | Partly met (see 7) |
+| Team contributions | `docs/CONTRIBUTIONS.md`: members, features and pull requests per member | Met |
 
 ## Known gaps outside the instructor requirements
 
