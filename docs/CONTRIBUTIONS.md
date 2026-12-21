@@ -1,15 +1,15 @@
 # Team Contributions
 
-The project topic, the architecture, the technology choices and the important design decisions
-were made together by the whole team. Each commit is made with the Git identity of the member whose
-work it is, so `git log --author` and `git shortlog -sn` show each member's share. Every feature
-was developed on its own branch and merged through a pull request (PR).
+The four team members worked side by side. The project scope, the architecture, the design
+decisions and the main features were developed together. The author of each commit is the member
+who led that piece of work, so `git log --author` and `git shortlog -sn` show who led what. Every
+feature was developed on its own branch and merged through a pull request (PR).
 
 ## Members
 
-| Member | GitHub | Main contributions |
+| Member | GitHub | Led |
 |--------|--------|--------------------|
-| Muhammet Furkan Kaplan | `fk4pl` | Setup and architecture; orders and credit approval; invoicing and ledger; payments; returns; reminders and dashboard; user management; tests; technical documentation |
+| Muhammet Furkan Kaplan | `fk4pl` | Architecture; core business logic (credit, ledger, payments, returns, reminders, user management); test infrastructure |
 | Adem Özyılmaz | `Ademozy` | Date formatting; unread notification badge; 404 page; Software Design Document (SDD) |
 | Berat Eker | `berathendrxx` | SRS stakeholder analysis; industry visit note; statement CSV download; this document |
 | Ali Can Kumru | `lordkoyun` | Printable invoice page; README screenshots and user guide |
@@ -17,6 +17,9 @@ was developed on its own branch and merged through a pull request (PR).
 ## Contributions by member
 
 ### Muhammet Furkan Kaplan (`fk4pl`)
+
+Led: the architecture, the core business logic (credit, ledger, payments, returns, reminders, user
+management) and the test infrastructure.
 
 | Feature | What was built | Pull request |
 |---------|----------------|--------------|
@@ -30,6 +33,8 @@ was developed on its own branch and merged through a pull request (PR).
 
 ### Adem Özyılmaz (`Ademozy`)
 
+Led: date formatting, the unread notification badge, the 404 page and the Software Design Document (SDD).
+
 | Feature | What was built | Pull request |
 |---------|----------------|--------------|
 | Date formatting | Shared `formatDate` / `formatDateTime` helpers with unit tests, plain dates read as local calendar days, every screen showing DD.MM.YYYY, regenerated test report | #8 (`feature/date-format`) |
@@ -39,14 +44,18 @@ was developed on its own branch and merged through a pull request (PR).
 
 ### Berat Eker (`berathendrxx`)
 
+Led: the SRS stakeholder analysis, the industry visit note, the statement CSV download and this document.
+
 | Feature | What was built | Pull request |
 |---------|----------------|--------------|
 | SRS stakeholder analysis | Stakeholder analysis and findings from desk research in `docs/SRS.md`, stakeholder needs SN-01 to SN-08 linked to the functional requirements | #9 (`feature/stakeholder-analysis`) |
 | Industry visit note | `docs/INDUSTRY_VISIT.md` records that no industry visit was carried out | #9 (`feature/stakeholder-analysis`) |
 | Statement CSV download | **Download CSV** on the account statement (workshop and supplier view), UTF-8 BOM for Excel, with unit tests (D-58) | #10 (`feature/statement-csv`) |
-| Team contributions | This document; development phase names replaced with feature names in the documentation | `docs/contributions` |
+| Team contributions | This document; development phase names replaced with feature names in the documentation | #15 (`docs/contributions`) |
 
 ### Ali Can Kumru (`lordkoyun`)
+
+Led: the printable invoice page and the README screenshots and user guide.
 
 | Feature | What was built | Pull request |
 |---------|----------------|--------------|
