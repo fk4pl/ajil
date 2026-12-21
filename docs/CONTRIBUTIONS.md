@@ -51,7 +51,7 @@ Led: the SRS stakeholder analysis, the industry visit note, the statement CSV do
 | SRS stakeholder analysis | Stakeholder analysis and findings from desk research in `docs/SRS.md`, stakeholder needs SN-01 to SN-08 linked to the functional requirements | #9 (`feature/stakeholder-analysis`) |
 | Industry visit note | `docs/INDUSTRY_VISIT.md` records that no industry visit was carried out | #9 (`feature/stakeholder-analysis`) |
 | Statement CSV download | **Download CSV** on the account statement (workshop and supplier view), UTF-8 BOM for Excel, with unit tests (D-58) | #10 (`feature/statement-csv`) |
-| Team contributions | This document; development phase names replaced with feature names in the documentation | #15 |
+| Team contributions | This document; development phase names replaced with feature names in the documentation | #15 (`docs/contributions`) |
 
 ### Ali Can Kumru (`lordkoyun`)
 
