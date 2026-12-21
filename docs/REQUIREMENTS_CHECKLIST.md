@@ -186,7 +186,7 @@ against the code and the PNGs regenerated.
 | Design document | `docs/DESIGN.md`: Software Design Document (SDD) with contents, purpose and scope, definitions, architecture, data model, design patterns, OOP/SOLID and module design, with all 18 UML diagrams embedded; `docs/DECISIONS.md`; `docs/uml/` | Met |
 | Source code | `apps/api`, `apps/web`; `npm run lint` and `npm run format:check` are clean | Met |
 | Test report | `docs/TEST_REPORT.md` (generated) | Met |
-| README and user guide | `README.md`: installation, configuration, running, demo users, guide screen by screen | Partly met: screenshots are `[SCREENSHOT: …]` placeholders |
+| README and user guide | `README.md`: installation, configuration, running, demo users, guide screen by screen with a screenshot of every screen (`docs/images/`) | Met |
 | Industry visit summary | `docs/INDUSTRY_VISIT.md` | Not applicable: the file states that no visit was made and points to SRS §3.2 |
 | Demo script | `docs/DEMO_SCRIPT.md` | Met |
 | Team contributions | `docs/CONTRIBUTIONS.md` | Partly met (see 7) |
