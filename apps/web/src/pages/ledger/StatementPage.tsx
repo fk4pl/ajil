@@ -4,6 +4,7 @@ import { formatMoney } from '../../api/money';
 import { reportsApi } from '../reports/reportsApi';
 import { ledgerApi, Statement } from './ledgerApi';
 import { formatDate } from '../../format/date';
+import { buildStatementCsv, downloadCsv, statementCsvFileName } from './statementCsv';
 
 /** Shows an amount, or nothing for zero, so debit and credit columns stay readable. */
 const amountOrBlank = (kurus: number) => (kurus === 0 ? '' : formatMoney(kurus));
@@ -44,21 +45,45 @@ export function SupplierStatementPage() {
       {statement.isLoading && <p className="text-slate-500">Loading…</p>}
       {statement.isError && <p className="text-red-600">{statement.error.message}</p>}
       {statement.data && (
-        <StatementView data={statement.data} favourText="in the workshop's favour" />
+        <StatementView
+          data={statement.data}
+          favourText="in the workshop's favour"
+          workshopName={name}
+        />
       )}
     </section>
   );
 }
 
-function StatementView({ data, favourText }: { data: Statement; favourText: string }) {
+interface StatementViewProps {
+  data: Statement;
+  favourText: string;
+  /** Supplier view only: added to the CSV file name. */
+  workshopName?: string;
+}
+
+function StatementView({ data, favourText, workshopName }: StatementViewProps) {
+  const downloadStatement = () =>
+    downloadCsv(statementCsvFileName(new Date(), workshopName), buildStatementCsv(data));
+
   return (
     <>
-      <p className="mb-4 text-lg">
-        Current balance: <strong>{formatMoney(data.closingBalance)}</strong>
-        {data.closingBalance < 0 && (
-          <span className="ml-2 text-sm text-green-700">(credit {favourText})</span>
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <p className="text-lg">
+          Current balance: <strong>{formatMoney(data.closingBalance)}</strong>
+          {data.closingBalance < 0 && (
+            <span className="ml-2 text-sm text-green-700">(credit {favourText})</span>
+          )}
+        </p>
+        {data.rows.length > 0 && (
+          <button
+            onClick={downloadStatement}
+            className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50"
+          >
+            Download CSV
+          </button>
         )}
-      </p>
+      </div>
       {data.rows.length === 0 ? (
         <p className="text-slate-500">No entries yet.</p>
       ) : (
