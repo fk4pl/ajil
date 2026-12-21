@@ -7,8 +7,8 @@ branch). Status values:
 - **Partly met**: done in the repository, but part of it depends on the team.
 - **Open**: still to be done by the team (never filled in with made-up data).
 
-Test numbers are from `docs/TEST_REPORT.md`, generated on 2026-12-19 by `npm run test:report`:
-338 unit, 177 integration and 20 web unit tests, all passing.
+Test numbers are from `docs/TEST_REPORT.md`, generated on 2026-12-21 by `npm run test:report`:
+339 unit, 177 integration and 59 web unit tests, all passing.
 
 ## 1. Complete, working end-to-end system
 
@@ -105,13 +105,14 @@ against the code and the PNGs regenerated.
 
 **Status: Met.**
 
-- **Unit tests:** 338 tests in `apps/api/src/**/*.spec.ts`. Domain classes and services use
+- **Unit tests:** 339 tests in `apps/api/src/**/*.spec.ts`. Domain classes and services use
   in-memory fakes.
 - **Integration tests:** 177 tests in `apps/api/test/*.e2e-spec.ts`, using Supertest against the
   separate `ajil_test` database.
-- **Web unit tests:** 20 tests in `apps/web/src/**/*.test.ts`.
+- **Web unit tests:** 59 tests in `apps/web/src/**/*.test.ts`: money and date formatting, the API
+  client, the sidebar navigation and unread badge, the statement CSV and the printable invoice.
 - **Report:** `docs/TEST_REPORT.md` is generated from real output by `npm run test:report`. Its
-  coverage summary gives 93.3% of statements for the integration run and 73.6% for the unit run.
+  coverage summary gives 93.2% of statements for the integration run and 73.7% for the unit run.
 - **Minimum scenarios of the course requirements:** each one has a test. The "Required scenarios" table of
   `TEST_REPORT.md` maps every scenario to its test IDs, with the expected result and the result of
   the run (18 rows, all passed).
