@@ -1,1 +1,13 @@
 @import 'tailwindcss';
+
+/* Printing (e.g. an invoice): plain white paper with even margins. */
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  body {
+    background: white;
+    color: black;
+  }
+}

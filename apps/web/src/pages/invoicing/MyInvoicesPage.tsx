@@ -43,7 +43,9 @@ export function MyInvoicesPage() {
       {invoices.isLoading && <p className="text-slate-500">Loading…</p>}
       {invoices.isError && <p className="text-red-600">{invoices.error.message}</p>}
       {invoices.data?.length === 0 && <p className="text-slate-500">No invoices.</p>}
-      {invoices.data && invoices.data.length > 0 && <InvoiceTable invoices={invoices.data} />}
+      {invoices.data && invoices.data.length > 0 && (
+        <InvoiceTable invoices={invoices.data} detailPath="/invoices" />
+      )}
     </section>
   );
 }
