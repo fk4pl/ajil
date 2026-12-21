@@ -2,7 +2,8 @@
 
 Version 1.1. The functional and non-functional requirements below describe what the
 code in this repository does; each one names where it is implemented and how it is tested, so
-it can be checked. Stakeholder findings are left for the team to complete with real data.
+it can be checked. The stakeholder findings (section 3.2) come from the project brief, desk
+research and a review of existing solutions; no interviews were carried out.
 
 ## 1. Introduction
 
@@ -100,11 +101,95 @@ replaces a paper or spreadsheet credit book.
 - Workshop owners and staff: order parts on credit, follow their debt.
 - Course instructor: evaluates the system and the documentation.
 
-### 3.2 Stakeholder findings
+### 3.2 Stakeholder analysis and findings
 
-> [TO BE COMPLETED BY TEAM] Summarise the real interviews, observations or survey results here
-> (who was asked, when, what they said, and which requirements came from it). Do not invent
-> findings; if no interviews were made, state that.
+#### 3.2.1 Method
+
+No interviews, surveys or site visits were carried out for this project. The stakeholder analysis is based on three sources:
+
+1. **Project brief.** The project description provided by the course instructor defines the main stakeholders (a spare-parts supplier and its workshop customers), the core problem (tracking credit purchases, available credit, unpaid invoices, returns and repayments) and the initial scope (one supplier, credit extended by the supplier, Ajil neither lends nor guarantees repayment).
+2. **Desk research (secondary sources).** Published research and industry reporting on trade credit, late payment and credit sales, with a focus on small businesses and on the Turkish automotive aftermarket.
+3. **Review of existing solutions.** Publicly available descriptions of Turkish "veresiye defteri" (credit book) and "cari hesap" (current account) applications.
+
+The findings below are therefore assumptions supported by secondary evidence, not validated user needs. Section 3.2.6 lists the limitations.
+
+#### 3.2.2 Stakeholders
+
+| Stakeholder | Role in the system | Main interest |
+|---|---|---|
+| Supplier owner / credit manager | `SUPPLIER_ADMIN` | Limit credit risk, see total receivables and overdue amounts, set credit limits and rules |
+| Supplier counter and accounting staff | `SUPPLIER_STAFF` | Approve or reject orders quickly, record deliveries, payments and returns without manual calculation |
+| Workshop owner / buyer | `WORKSHOP` | Order parts on credit, know the current debt, due dates and available credit, request returns |
+| External accountant (indirect) | Not a system user | Receives a reliable, chronological record of invoices, payments and returns |
+
+#### 3.2.3 Findings from desk research
+
+**F1. Trade credit is a financial service provided by the supplier.**
+Trade credit is the agreed deferral of payment to a later date. A large share of business-to-business trade uses it, and research describes it as a financial service that suppliers provide to their buyers, making every supplier that sells on credit partly a credit provider (ACCA, *Ending Late Payment Part 1*; British Business Bank, *Trade Credit: A Literature Review*).
+*Implication for Ajil:* The supplier must be able to set and change credit limits and credit rules, and every credit decision must be recorded and explainable.
+
+**F2. Late payment causes cash-flow problems, especially for small firms.**
+Studies on SMEs report that late payment by buyers is a major source of financial risk, and that small firms are less able to absorb it (Paul and Boden, 2011; Howorth and Wilson, 1998). A 2019 PYMNTS survey found that most firms receiving more than half of their payments late experience frequent cash-flow problems, and that firms paid late tend to pay their own suppliers late in turn.
+*Implication for Ajil:* Overdue invoices must be visible to the supplier at a glance, customers should be reminded before and after the due date, and a seriously overdue customer should not receive new credit automatically.
+
+**F3. Payment terms are getting longer in Turkey, and parts sellers finance the gap.**
+Turkish business press reports that average payment terms in fast-moving consumer goods grew from roughly 45–60 days in 2021 to 60–95 days in 2025 (Capital, "Satış var tahsilat yok"). Representatives of spare-parts sellers say they sell on deferred terms while having to pay importers and wholesalers in cash (Posta, 2025), and cash-flow problems have been reported as the most important issue in the automotive aftermarket (CNN Türk).
+*Implication for Ajil:* The supplier needs accurate exposure figures (balance plus approved but undelivered orders) before approving new credit, and payment terms must be configurable per customer.
+
+**F4. Traditional credit books are informal and error-prone.**
+Reporting on small shopkeepers describes paper "veresiye" books that rely on mutual trust and often turn into records of unrecoverable debt (CNN Türk, "Veresiye defterleri kayıp defterine dönüşüyor"). Software vendors present digital credit programs as a replacement for the paper book, organised around current accounts and debt ageing (Paraşüt blog, "Veresiye Programı").
+*Implication for Ajil:* Records must be structured, chronological and protected against silent changes, and balances must be calculated by the system rather than by hand.
+
+#### 3.2.4 Review of existing solutions
+
+We reviewed the public store and vendor descriptions of several Turkish applications: Dijital Veresiye Defteri, FlexHesap, Cari Hesap Defteri, AKINSOFT Cari Takip and Paraşüt. According to these descriptions, they let a business create customer accounts, record debts, collections and payments, and view balances and account movements; some also offer stock tracking, multi-currency balances and debt-ageing reports.
+
+Based on the descriptions we reviewed, these products are mainly single-sided tools kept by the seller. We did not see the following combination described in them, and it forms the focus of Ajil:
+
+| Need | Typical credit-book app (as described) | Ajil |
+|---|---|---|
+| Customer places the order and sees their own statement | Usually seller-only records | Shared workflow: workshop orders and views its statement; supplier approves |
+| Credit check before an order is approved | Not described | Rule-based check (account status, overdue invoices, available credit) with a stored, explainable decision |
+| Partial payments and partial returns linked to invoices | Collections recorded against the account | FIFO allocation of payments and return credit to invoices; invoice status derived |
+| Protection of financial history | Not described | Append-only ledger enforced by a database trigger |
+| Changing credit rules without rewriting history | Not described | Versioned credit policy and limit history |
+
+This comparison is limited to publicly available descriptions; we did not test these products.
+
+#### 3.2.5 Stakeholder needs and how Ajil addresses them
+
+| ID | Need | Source | Ajil feature | Requirements |
+|---|---|---|---|---|
+| SN-01 | Approve credit only when the customer can carry it | Brief, F1, F3 | Credit check at approval (status, overdue, available credit) | FR-10, FR-11, FR-34 |
+| SN-02 | Understand why an order was approved or rejected | F1 | Rule-by-rule credit check snapshot stored on the order | FR-10, FR-12, FR-13 |
+| SN-03 | See what each customer owes and what is overdue | Brief, F2 | Supplier dashboard, invoices with derived status, statements | FR-16, FR-17, FR-31, FR-32 |
+| SN-04 | Know own debt, due dates and available credit | Brief | Workshop statement, invoices, available-credit preview in the cart | FR-04, FR-08, FR-16, FR-17 |
+| SN-05 | Be reminded before and after due dates | F2 | Daily reminder job and notifications | FR-29, FR-30 |
+| SN-06 | Record partial payments and returns correctly | Brief, F4 | FIFO payment allocation, return flow with return credit | FR-19, FR-20, FR-21, FR-23, FR-24, FR-25 |
+| SN-07 | Trust that records are not changed silently | Brief, F4 | Append-only ledger, audit log | FR-18, FR-33 |
+| SN-08 | Change credit rules and limits over time | Brief, F1 | Versioned credit policy, limit and term history | FR-26, FR-27, FR-28 |
+
+#### 3.2.6 Limitations
+
+- No primary data was collected. The needs above have not been validated with real suppliers or workshops.
+- Desk research sources are partly international (UK and US studies) and may not fully reflect Turkish practice.
+- The review of existing solutions is based on public descriptions only.
+
+**Next step:** Validate SN-01 to SN-08 with at least one spare-parts supplier and a few workshop owners, and adjust priorities based on their feedback.
+
+#### 3.2.7 References
+
+- ACCA. *Ending Late Payment Part 1: Taking Stock.* https://www.accaglobal.com/content/dam/acca/global/PDF-technical/small-business/pol-tp-elp-1stock.pdf
+- British Business Bank (2023). *Trade Credit: A Literature Review.* https://british-business-bank.co.uk/sites/g/files/sovrnj166/files/2023-07/Trade-Credit-A-Literature-Review.pdf
+- Paul, S. Y. and Boden, R. (2011). Size matters: the late payment problem. *Journal of Small Business and Enterprise Development*, 18(4), 732–747. https://doi.org/10.1108/14626001111179776
+- Howorth, C. and Wilson, N. (1998). Late payment and the small firm: an examination of case studies. *Journal of Small Business and Enterprise Development*, 5(4), 307–315. https://www.emerald.com/insight/content/doi/10.1108/EUM0000000006795/full/html
+- PYMNTS (2019). *The Trade Credit Dilemma.* https://www.pymnts.com/wp-content/uploads/2019/05/Trade-Credit-Dilemma-Report.pdf
+- Capital. "Satış var tahsilat yok." https://www.capital.com.tr/is-dunyasi/arastirmalar/satis-var-tahsilat-yok
+- Posta. "Yedek parçada 'elektrikli' dönüşüm sancısı." https://www.posta.com.tr/ekonomi/yedek-parcada-elektrikli-donusum-sancisi-2914304
+- CNN Türk. "Yedek parçacı yatırım planlıyor." https://www.cnnturk.com/otomobil/yedek-parcaci-yatirim-planliyor-2054453
+- CNN Türk. "Veresiye defterleri 'kayıp defteri'ne dönüşüyor." https://www.cnnturk.com/ekonomi/veresiye-defterleri-kayip-defterine-donusuyor-491353
+- Paraşüt. "Veresiye Programı." https://www.parasut.com/blog/veresiye-programi-parasut
+- App Store descriptions: Dijital Veresiye Defteri (https://apps.apple.com/us/app/id6463430967), FlexHesap (https://apps.apple.com/us/app/id1585849382), Cari Hesap Defteri (https://apps.apple.com/app/id6758787704), AKINSOFT Cari Takip (https://apps.apple.com/tr/app/akinsoft-cari-takip/id1141663894)
 
 ## 4. Functional requirements
 
