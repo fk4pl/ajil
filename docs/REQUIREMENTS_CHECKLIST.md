@@ -1,7 +1,7 @@
 # Requirements Checklist
 
-This list maps each instructor requirement to where it is met in the repository (branch
-`feature/quality`). Status values:
+This list maps each instructor requirement to where it is met in the repository (`main`
+branch). Status values:
 
 - **Met**: done and checkable in the repository.
 - **Partly met**: done in the repository, but part of it depends on the team.
