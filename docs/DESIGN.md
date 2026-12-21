@@ -623,7 +623,7 @@ small (Interface Segregation). Screen: `pages/users/UsersPage.tsx`.
 
 No new business module; this work checks and hardens what exists.
 
-- **Lint and format:** one ESLint config (`eslint.config.mjs`) and Prettier (`.prettierrc.json`) for
+- **Lint and format:** one ESLint config (`eslint.config.mjs`) and Prettier (`.prettierrc`) for
   both apps.
 - **Security fixes:** too large order totals are refused; login takes the same time for unknown
   emails; the environment is checked at start-up; vulnerable dev dependencies are overridden. The

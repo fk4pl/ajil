@@ -265,7 +265,7 @@ All other libraries are the ones listed in the technology section of the project
 - **Alternative:** Store the amount separately and format it in the browser (a schema change) or use `Intl` on the server (same output, but goes through a floating-point division).
 
 ### D-49: One ESLint and Prettier setup at the repository root
-- **What:** `eslint.config.mjs` (flat config: `@eslint/js` and `typescript-eslint` recommended rules, `react-hooks` rules for `apps/web`, `eslint-config-prettier` last) and `.prettierrc.json` live at the root, with `npm run lint`, `lint:fix`, `format` and `format:check`. Prettier formats code and JSON; Markdown is ignored (`.prettierignore`), along with generated files and migrations.
+- **What:** `eslint.config.mjs` (flat config: `@eslint/js` and `typescript-eslint` recommended rules, `react-hooks` rules for `apps/web`, `eslint-config-prettier` last) and `.prettierrc` live at the root, with `npm run lint`, `lint:fix`, `format` and `format:check`. Prettier formats code and JSON; Markdown is ignored (`.prettierignore`), along with generated files and migrations.
 - **Why:** One configuration for both apps, so every member's code looks the same and reviews show only real changes. `eslint-config-prettier` turns off the style rules that would fight Prettier. Markdown is left out because Prettier pads every table cell, so a one-word change to a document would show up as a rewrite of the whole table.
 - **Alternative:** A separate config per app (the NestJS and Vite templates each come with one; the two would drift apart) or type-aware linting (`recommendedTypeChecked`, which finds more but is slower and stricter than this project needs).
 
