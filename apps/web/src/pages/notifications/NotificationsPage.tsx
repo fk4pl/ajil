@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Notification, NotificationType, notificationsApi } from './notificationsApi';
 import { formatDateTime } from '../../format/date';
+import { countUnread } from './unread';
 
 const LABELS: Record<NotificationType, { text: string; className: string }> = {
   INVOICE_DUE_SOON: { text: 'Due soon', className: 'bg-amber-100 text-amber-800' },
@@ -18,7 +19,7 @@ const LABELS: Record<NotificationType, { text: string; className: string }> = {
  */
 export function NotificationsPage() {
   const notifications = useQuery({ queryKey: ['notifications'], queryFn: notificationsApi.list });
-  const unread = notifications.data?.filter((n) => n.readAt === null).length ?? 0;
+  const unread = notifications.data ? countUnread(notifications.data) : 0;
 
   return (
     <section className="max-w-4xl space-y-4">

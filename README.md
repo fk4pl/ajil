@@ -114,6 +114,7 @@ Log in at <http://localhost:5173> with one of the demo users above. The sidebar 
 screens of your role; the server checks the role again on every request, so a hidden screen
 cannot be reached by typing its address. Amounts are shown in Turkish lira ("₺10.000,50") and
 can be typed the same way ("10.000,50" or "10000,50").
+An address that matches no screen shows **Page not found** with a **Go to home page** link.
 
 [SCREENSHOT: Login page]
 
@@ -164,7 +165,8 @@ request's status and, once received, which invoices the credit was applied to.
 
 **Notifications.** Messages about approved or rejected orders, new invoices, payments, returns,
 and reminders for invoices due soon or overdue. Unread ones are shown in bold; press **Mark as
-read** to mark one as read.
+read** to mark one as read. The red number next to **Notifications** in the sidebar is the
+unread count; it goes down as soon as one is marked read and refreshes every minute.
 
 [SCREENSHOT: Notifications list]
 

@@ -1,6 +1,8 @@
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { NAV_ITEMS } from '../navigation';
+import { badgeText } from '../pages/notifications/unread';
+import { useUnreadNotificationCount } from '../pages/notifications/useUnreadNotificationCount';
 
 /**
  * Page frame: sidebar with the screens of the user's role, header, content.
@@ -9,6 +11,8 @@ import { NAV_ITEMS } from '../navigation';
 export function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  // Hooks must run on every render, so the count is read before the early return.
+  const unreadCount = useUnreadNotificationCount(user?.role === 'WORKSHOP');
   if (!user) return null;
 
   const items = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
@@ -28,10 +32,11 @@ export function Layout() {
               key={item.path}
               to={item.path}
               className={({ isActive }) =>
-                `rounded px-3 py-2 text-sm ${isActive ? 'bg-slate-700 font-medium' : 'hover:bg-slate-800'}`
+                `flex items-center justify-between rounded px-3 py-2 text-sm ${isActive ? 'bg-slate-700 font-medium' : 'hover:bg-slate-800'}`
               }
             >
               {item.label}
+              {item.badge === 'unreadNotifications' && <CountBadge count={unreadCount} />}
             </NavLink>
           ))}
         </nav>
@@ -53,5 +58,19 @@ export function Layout() {
         </main>
       </div>
     </div>
+  );
+}
+
+/** Small red pill with a count; renders nothing for zero. */
+function CountBadge({ count }: { count: number }) {
+  const text = badgeText(count);
+  if (!text) return null;
+  return (
+    <span
+      aria-label={`${count} unread notifications`}
+      className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white"
+    >
+      {text}
+    </span>
   );
 }
