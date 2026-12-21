@@ -1,5 +1,5 @@
 /**
- * The minimum test scenarios required by CLAUDE.md ("Tests (required)") and
+ * The minimum test scenarios of the course requirements and
  * the tests that cover each one. Used by test-report.ts for the scenario
  * table in docs/TEST_REPORT.md.
  *
