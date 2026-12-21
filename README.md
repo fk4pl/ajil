@@ -142,6 +142,8 @@ pending order can be cancelled here.
 **My invoices.** Every invoice with number, issue date, due date, amount, open amount and status
 (Open, Partially paid, Paid, Overdue). The status is calculated from payments and returns, never
 stored.
+**Details** opens one invoice: number, issue and due date, workshop, the invoiced parts, and the
+total, paid, return credit and open amount. **Print** prints it without the menu and buttons.
 
 [SCREENSHOT: My invoices with an overdue and a partially paid invoice]
 
@@ -204,7 +206,7 @@ exposure, available credit and usage. For each workshop:
 **Deliveries.** Approved orders waiting for delivery. Press **Record delivery** (optionally with a
 date and a note); the invoice is created automatically with due date = delivery date + payment term,
 and the amount is added to the workshop's ledger. Below, the **Invoices** list shows all invoices
-of all workshops.
+of all workshops; **Details** opens the printable invoice (see **My invoices**).
 
 [SCREENSHOT: Deliveries with an approved order and the invoice list]
 
