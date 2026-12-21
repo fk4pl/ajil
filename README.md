@@ -116,7 +116,7 @@ cannot be reached by typing its address. Amounts are shown in Turkish lira ("₺
 can be typed the same way ("10.000,50" or "10000,50").
 An address that matches no screen shows **Page not found** with a **Go to home page** link.
 
-[SCREENSHOT: Login page]
+![Login page](docs/images/01-login.png)
 
 ### Workshop screens
 
@@ -124,7 +124,7 @@ An address that matches no screen shows **Page not found** with a **Go to home p
 Type in the search box to search by name, SKU, brand or vehicle, or pick a brand from the filter.
 Enter a quantity and press **Add to cart**. Discontinued parts are not shown.
 
-[SCREENSHOT: Catalogue with a search and the brand filter]
+![Catalogue with a search and the brand filter](docs/images/02-catalogue.png)
 
 **Cart.** Shows the chosen parts, quantities and the order total. The **Credit preview** box shows
 the credit limit, the current balance, the approved orders not yet delivered and the available
@@ -132,13 +132,13 @@ credit, and says whether this order fits. Press **Place order on credit** to sen
 waits for the supplier's approval. The preview is only a guide: the real credit check runs again
 when the supplier approves.
 
-[SCREENSHOT: Cart with the credit preview]
+![Cart with the credit preview](docs/images/03-cart.png)
 
 **My orders.** Every order with its status (pending, approved, delivered, rejected, cancelled),
 lines and total. A rejected order shows the reason (for example which invoice is overdue). A
 pending order can be cancelled here.
 
-[SCREENSHOT: My orders with a rejected order and its reason]
+![My orders with a rejected order and its reason](docs/images/04-my-orders.png)
 
 **My invoices.** Every invoice with number, issue date, due date, amount, open amount and status
 (Open, Partially paid, Paid, Overdue). The status is calculated from payments and returns, never
@@ -146,7 +146,7 @@ stored.
 **Details** opens one invoice: number, issue and due date, workshop, the invoiced parts, and the
 total, paid, return credit and open amount. **Print** prints it without the menu and buttons.
 
-[SCREENSHOT: My invoices with an overdue and a partially paid invoice]
+![My invoices with an open and an overdue invoice](docs/images/05-my-invoices.png)
 
 **Account statement.** The ledger of the workshop: date, description, debit (invoices), credit
 (payments and return credits) and the running balance after each line. The last balance is what
@@ -154,21 +154,21 @@ the workshop owes; a negative balance is credit in the workshop's favour (an adv
 **Download CSV** saves the statement as a file that opens in Excel with Turkish characters intact
 (columns: date, description, debit, credit, balance, and a total row).
 
-[SCREENSHOT: Account statement with the running balance]
+![Account statement with the running balance](docs/images/06-statement.png)
 
 **Returns.** Under **Request a return**, choose an invoice; the table shows, for each part, how
 many were invoiced and how many are already returned. Enter the quantities and a reason and press
 **Send request**. A request above the returnable quantity is refused. **My return requests** shows each
 request's status and, once received, which invoices the credit was applied to.
 
-[SCREENSHOT: Return request form with the returnable quantities]
+![Return request form with the returnable quantities](docs/images/07-return-request.png)
 
 **Notifications.** Messages about approved or rejected orders, new invoices, payments, returns,
 and reminders for invoices due soon or overdue. Unread ones are shown in bold; press **Mark as
 read** to mark one as read. The red number next to **Notifications** in the sidebar is the
 unread count; it goes down as soon as one is marked read and refreshes every minute.
 
-[SCREENSHOT: Notifications list]
+![Notifications list](docs/images/08-notifications.png)
 
 ### Supplier screens (staff and admin)
 
@@ -177,7 +177,7 @@ and the workshops that use at least 80% of their credit limit. Admins also see *
 now**, which runs the daily reminder job immediately (useful in a demo; running it twice on the
 same day creates no duplicates).
 
-[SCREENSHOT: Dashboard]
+![Dashboard](docs/images/09-dashboard.png)
 
 **Pending orders** (page title "Orders"). All orders, filtered by status (**Pending** by default;
 **Approved**, **Rejected**, **All**). **Show credit check** displays the rule-by-rule result for a
@@ -188,7 +188,7 @@ it manually. After a decision the order stays on screen under **Just decided** w
 ("Approved", "Rejected automatically by the credit check: …" or "Rejected by you: …") and the
 stored credit check, including the policy version used; **Clear** removes these cards.
 
-[SCREENSHOT: Pending orders with the credit check expanded]
+![Pending orders with the credit check expanded](docs/images/10-pending-orders.png)
 
 **Workshops & credit.** Every workshop with status, limit, balance, approved-not-delivered amount,
 exposure, available credit and usage. For each workshop:
@@ -203,21 +203,21 @@ exposure, available credit and usage. For each workshop:
 - **Statement** opens the workshop's account statement (the same table the workshop sees, with
   the same **Download CSV** button).
 
-[SCREENSHOT: Workshops and credit accounts with the limit history]
+![Workshops and credit accounts with the limit history](docs/images/11-workshops-credit.png)
 
 **Deliveries.** Approved orders waiting for delivery. Press **Record delivery** (optionally with a
 date and a note); the invoice is created automatically with due date = delivery date + payment term,
 and the amount is added to the workshop's ledger. Below, the **Invoices** list shows all invoices
 of all workshops; **Details** opens the printable invoice (see **My invoices**).
 
-[SCREENSHOT: Deliveries with an approved order and the invoice list]
+![Deliveries with an approved order and the invoice list](docs/images/12-deliveries.png)
 
 **Payments.** Under **Record a payment**, choose the workshop, enter the amount, method,
 optional reference and date, and press **Record payment**. The payment is applied to the open invoices oldest-due first (FIFO);
 any rest is kept as an advance and used for the next invoice. **Recent payments** shows which
 invoices each payment paid and how much credit is left.
 
-[SCREENSHOT: Payment form and recent payments with their allocations]
+![Payment form and recent payments with their allocations](docs/images/13-payments.png)
 
 **Returns** (page title "Return management"). Return requests of all workshops, filtered by
 status. A requested return can be approved (**Approve**) or rejected with a reason (**Reject**);
@@ -225,7 +225,7 @@ when the parts arrive, press **Parts received** on an approved return, which cre
 the workshop and lowers the open amount of the invoice (or of other open invoices if it is
 already paid).
 
-[SCREENSHOT: Return management]
+![Return management](docs/images/14-returns-management.png)
 
 **Credit policy.** All policy versions (default payment term for new accounts, maximum overdue
 days before an account is held, due-soon reminder days, effective date, creator), with the version
@@ -233,13 +233,13 @@ in force marked. Admins
 can add a new version; it takes effect now or at a later date, never in the past, and existing
 invoices keep their due dates.
 
-[SCREENSHOT: Credit policy versions and the new version form]
+![Credit policy versions and the new version form](docs/images/15-credit-policy.png)
 
 **Products.** Create products (SKU, name, brand, fitting vehicles, price), change prices and
 activate or deactivate products. A price change only affects new orders: order lines keep the
 price at order time.
 
-[SCREENSHOT: Product management]
+![Product management](docs/images/16-products.png)
 
 ### Admin only
 
@@ -249,7 +249,7 @@ and password of its first login user. The account's payment term is the credit p
 term for new accounts. **New staff user** adds a supplier staff login. An email or tax number that
 is already used is refused.
 
-[SCREENSHOT: Users with the new workshop form]
+![Users with the new workshop form](docs/images/17-users.png)
 
 ## Project structure
 
