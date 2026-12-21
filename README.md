@@ -15,7 +15,7 @@ Ajil does not lend money or move money; the supplier extends the credit and Ajil
 | Document | Content |
 |----------|---------|
 | [docs/SRS.md](docs/SRS.md) | Requirements and stakeholders |
-| [docs/DESIGN.md](docs/DESIGN.md) | Architecture, modules, data model, design patterns, SOLID |
+| [docs/DESIGN.md](docs/DESIGN.md) | Software Design Document (SDD): architecture, modules, data model, design patterns, SOLID, UML diagrams |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | What we decided, why, and the alternatives |
 | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) | Generated test report (`npm run test:report`) |
 | [docs/CONTRIBUTIONS.md](docs/CONTRIBUTIONS.md) | Team members and responsibilities |

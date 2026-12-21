@@ -46,7 +46,7 @@ the seed data).
 
 ### 1.4 References
 
-- `docs/DESIGN.md`: architecture, data model, design patterns
+- `docs/DESIGN.md`: Software Design Document (SDD): architecture, data model, design patterns, UML diagrams
 - `docs/DECISIONS.md`: design decisions with reasons and alternatives
 - `docs/uml/`: use-case, class, sequence, state and ER diagrams
 - `docs/TEST_REPORT.md`: generated test report
