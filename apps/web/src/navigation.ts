@@ -1,9 +1,11 @@
-import { Role } from './auth/types';
+import type { Role } from './auth/types.ts';
 
 export interface NavItem {
   path: string;
   label: string;
   roles: Role[];
+  /** A count shown next to the label; the only one so far is unread notifications. */
+  badge?: 'unreadNotifications';
 }
 
 const WORKSHOP: Role[] = ['WORKSHOP'];
@@ -18,7 +20,12 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/invoices', label: 'My invoices', roles: WORKSHOP },
   { path: '/statement', label: 'Account statement', roles: WORKSHOP },
   { path: '/returns', label: 'Returns', roles: WORKSHOP },
-  { path: '/notifications', label: 'Notifications', roles: WORKSHOP },
+  {
+    path: '/notifications',
+    label: 'Notifications',
+    roles: WORKSHOP,
+    badge: 'unreadNotifications',
+  },
   // Supplier screens
   { path: '/supplier/dashboard', label: 'Dashboard', roles: SUPPLIER },
   { path: '/supplier/orders', label: 'Pending orders', roles: SUPPLIER },

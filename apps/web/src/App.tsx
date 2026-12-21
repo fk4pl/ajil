@@ -9,6 +9,7 @@ import { CatalogPage } from './pages/catalog/CatalogPage';
 import { ProductsPage } from './pages/catalog/ProductsPage';
 import { CreditPolicyPage } from './pages/credit/CreditPolicyPage';
 import { WorkshopsPage } from './pages/credit/WorkshopsPage';
+import { NotFoundPage } from './pages/errors/NotFoundPage';
 import { DeliveriesPage } from './pages/invoicing/DeliveriesPage';
 import { InvoiceDetailPage } from './pages/invoicing/InvoiceDetailPage';
 import { MyInvoicesPage } from './pages/invoicing/MyInvoicesPage';
@@ -37,6 +38,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/" element={<HomeRedirect />} />
 
       <Route
         element={
@@ -79,9 +81,10 @@ export function App() {
             <Route path="users" element={<UsersPage />} />
           </Route>
         </Route>
-      </Route>
 
-      <Route path="*" element={<HomeRedirect />} />
+        {/* Any other address: a 404 page inside the layout (logged-out users go to login first) */}
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
     </Routes>
   );
 }
