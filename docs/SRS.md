@@ -313,15 +313,6 @@ specs in `apps/api/src`, integration specs in `apps/api/test`).
   `PATCH credit/accounts/:workshopId/status`. Tests: `workshop-status.service.spec.ts`,
   `credit.e2e-spec.ts`.
 
-### 4.11 User management
-
-- **FR-35** Supplier admins list all users (without passwords) and add supplier staff users.
-  `GET users`, `POST users/staff`. Tests: `user-management.service.spec.ts`, `users.e2e-spec.ts`.
-- **FR-36** Supplier admins open a workshop. The workshop, its credit account (first limit and the
-  current policy's payment term), the first history row and its first user are created together.
-  A used email or tax number → 409; other roles → 403. `POST users/workshops`. Tests:
-  `user-management.service.spec.ts`, `users.e2e-spec.ts`.
-
 ### 4.8 Notifications and reminders
 
 - **FR-29** Workshop users are notified when an order is approved or rejected, an invoice is
@@ -347,6 +338,15 @@ specs in `apps/api/src`, integration specs in `apps/api/test`).
 - **FR-33** Every significant action (orders, deliveries, invoices, payments, advances, returns,
   limit, term, status and policy changes, new users and workshops, reminder runs) writes an
   `AuditLog` row with who, when and what, together with the action itself.
+
+### 4.11 User management
+
+- **FR-35** Supplier admins list all users (without passwords) and add supplier staff users.
+  `GET users`, `POST users/staff`. Tests: `user-management.service.spec.ts`, `users.e2e-spec.ts`.
+- **FR-36** Supplier admins open a workshop. The workshop, its credit account (first limit and the
+  current policy's payment term), the first history row and its first user are created together.
+  A used email or tax number → 409; other roles → 403. `POST users/workshops`. Tests:
+  `user-management.service.spec.ts`, `users.e2e-spec.ts`.
 
 ## 5. Non-functional requirements
 
