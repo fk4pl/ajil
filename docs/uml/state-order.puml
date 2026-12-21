@@ -1,5 +1,5 @@
 @startuml state-order
-title Ajil – Order lifecycle (State pattern, Phases 1–2)
+title Ajil – Order lifecycle (State pattern)
 ' Each state is a class in apps/api/src/orders/domain/states/.
 ' Any transition not drawn here throws IllegalOrderTransitionError (HTTP 409).
 
