@@ -13,7 +13,7 @@ describe('Login rate limiting (integration)', () => {
     await app.close();
   });
 
-  it('returns 429 after 5 login attempts within a minute', async () => {
+  it('returns 429 with a plain message after 5 login attempts within a minute', async () => {
     const attempt = () =>
       request(app.getHttpServer())
         .post('/api/auth/login')
@@ -24,5 +24,8 @@ describe('Login rate limiting (integration)', () => {
     }
     const blocked = await attempt().expect(429);
     expect(blocked.body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(blocked.body.error.message).toBe(
+      'Too many attempts. Please wait a minute and try again.',
+    );
   });
 });

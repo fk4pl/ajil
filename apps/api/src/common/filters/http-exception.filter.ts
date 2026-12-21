@@ -9,6 +9,8 @@ import {
 import { Response } from 'express';
 import { DomainError } from '../../shared/domain/domain-error';
 
+export const TOO_MANY_REQUESTS_MESSAGE = 'Too many attempts. Please wait a minute and try again.';
+
 export interface ErrorBody {
   error: { code: string; message: string };
 }
@@ -37,7 +39,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
-      return { status, body: { error: { code: codeFor(status), message: messageOf(exception) } } };
+      // The rate limiter's own message names its internal class ("ThrottlerException: ..."),
+      // so a 429 always gets a plain message instead.
+      const message = status === 429 ? TOO_MANY_REQUESTS_MESSAGE : messageOf(exception);
+      return { status, body: { error: { code: codeFor(status), message } } };
     }
 
     this.logger.error(exception);
