@@ -1,6 +1,6 @@
 // Ajil database schema.
 //
-// Hard rules (see CLAUDE.md):
+// Hard rules (see docs/DESIGN.md, section 3):
 // - All money amounts are Int, in kuruş (minor units). Never Float or Decimal.
 // - LedgerEntry is append-only (a database trigger blocks UPDATE and DELETE).
 // - Balances are derived: SUM(LedgerEntry.amount). There is no balance column.

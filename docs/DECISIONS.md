@@ -159,7 +159,7 @@ All other libraries are the ones listed in the technology section of the project
 
 ### D-29: An invoice's open amount never goes below zero
 - **What:** `Invoice.openAmount` is clamped at zero. If a return is received after the invoice was fully paid, the invoice shows `PAID` with 0 open, and the excess appears as workshop credit in the ledger (the `RETURN_CREDIT` entry makes the balance negative).
-- **Why:** CLAUDE.md: "If the invoice is already paid, the excess becomes workshop credit." Credit belongs to the account, not to one invoice; FIFO allocation (payments feature) must never see a negative open amount.
+- **Why:** The course requirements: "If the invoice is already paid, the excess becomes workshop credit." Credit belongs to the account, not to one invoice; FIFO allocation (payments feature) must never see a negative open amount.
 - **Alternative:** Allowing negative open amounts (the same credit would be visible both on the invoice and in the balance).
 
 ## Payments
@@ -311,7 +311,7 @@ All other libraries are the ones listed in the technology section of the project
   - `POST /workshops` opens a workshop. In one transaction it creates the `Workshop`, its `CreditAccount` with the first limit, the first row of the credit terms history (0 → limit) and the first `WORKSHOP` login user, and it writes `WORKSHOP_CREATED` and `USER_CREATED` audit records.
 
   The new account's payment term is the `defaultPaymentTermDays` of the credit policy in force (D-55). A taken email (`EMAIL_TAKEN`) or tax number (`TAX_NUMBER_TAKEN`) returns 409. The service checks for these first, and the repository turns a unique-index violation from a simultaneous request into the same 409. Emails are stored in lower case, as the login reads them, and passwords are hashed with the existing `PasswordHasher` (8–72 characters, because bcrypt reads only 72 bytes). The web app has an admin-only **Users** screen. Writing goes through a separate `UserAdminRepository`, so the login's `UserRepository` stays read-only.
-- **Why:** CLAUDE.md gives user management to the admin role, and the independent review found it missing: users existed only in the seed. Opening a workshop in one transaction means a workshop can never exist without its credit account (the credit check would fail with 404) or without a login. Taking the term from the policy makes the policy's "default term for new accounts" mean something.
+- **Why:** The course requirements give user management to the admin role (SRS §2.2), and the independent review found it missing: users existed only in the seed. Opening a workshop in one transaction means a workshop can never exist without its credit account (the credit check would fail with 404) or without a login. Taking the term from the policy makes the policy's "default term for new accounts" mean something.
 - **Alternative:** Separate endpoints for the workshop, the account and the user (three calls, and a half-created workshop if one fails), self-registration for workshops (the supplier must decide on credit first) or editing and deleting users (deleting would break the `createdById` history; left out of scope, like password resets).
 
 ### D-58: The account statement downloads as a CSV file built in the browser

@@ -199,7 +199,7 @@ function findTest(index: IndexedTest[], ref: TestRef): IndexedTest | undefined {
   return index.find((t) => t.file.endsWith(ref.file) && t.title === ref.title);
 }
 
-/** CLAUDE.md's required scenarios with the IDs and results of the tests that cover them. */
+/** The course's required scenarios with the IDs and results of the tests that cover them. */
 function scenarioTable(runs: SuiteRun[]): string[] {
   const index = indexTests(runs);
   const lines = [

@@ -19,7 +19,7 @@ static prototype.
   `apps/web/src`. There are 7 workshop screens, 9 supplier screens (including a workshop's statement) and an
   admin-only Users screen (`apps/web/src/App.tsx`,
   `apps/web/src/pages/*`).
-- **Backend:** NestJS REST API in `apps/api/src`, with 11 business modules (the 10 of CLAUDE.md plus `users`) wired in
+- **Backend:** NestJS REST API in `apps/api/src`, with 11 business modules (the 10 business areas of the course requirements plus `users`) wired in
   `app.module.ts`.
 - **Database:** PostgreSQL 16 through Prisma.
   - Schema: `apps/api/prisma/schema.prisma`.
@@ -111,7 +111,7 @@ against the code and the PNGs regenerated.
 - **Web unit tests:** 20 tests in `apps/web/src/**/*.test.ts`.
 - **Report:** `docs/TEST_REPORT.md` is generated from real output by `npm run test:report`. Its
   coverage summary gives 93.3% of statements for the integration run and 73.6% for the unit run.
-- **CLAUDE.md minimum scenarios:** each one has a test. The "Required scenarios" table of
+- **Minimum scenarios of the course requirements:** each one has a test. The "Required scenarios" table of
   `TEST_REPORT.md` maps every scenario to its test IDs, with the expected result and the result of
   the run (18 rows, all passed).
   - Approval within the limit, and an explained rejection above it (`orders.e2e-spec.ts`).
