@@ -36,16 +36,16 @@ static prototype.
 **Status: Met.**
 
 - **Language:** TypeScript with NestJS (classes, dependency injection, modules).
-- **Layers** (DESIGN §1.1): controller (HTTP only), then service (use case and transaction), then
+- **Layers** (DESIGN §2.1): controller (HTTP only), then service (use case and transaction), then
   domain (business rules, no Prisma or HTTP), then repository (data access).
 - **Modularity:** one NestJS module per business area: `auth`, `catalog`, `orders`, `credit`,
-  `invoicing`, `ledger`, `payments`, `returns`, `notifications`, `reports` (DESIGN §1.2).
+  `invoicing`, `ledger`, `payments`, `returns`, `notifications`, `reports` (DESIGN §2.2).
 - **Encapsulation:**
   - `shared/domain/money.ts`: an immutable value object with a private constructor.
   - `orders/domain/order.ts`, `returns/domain/product-return.ts`: state changes only through
     methods.
 - **Single Responsibility:** one service per group of use cases; each credit rule is its own class
-  (DESIGN §4).
+  (DESIGN §5).
 - **Open/Closed:** a new credit rule or allocation strategy is a new class
   (`credit/credit.module.ts`, `payments/payments.module.ts`).
 - **Liskov and Interface Segregation:** small interfaces (`CreditRule`,
@@ -55,12 +55,12 @@ static prototype.
   `CREDIT_RULES`, `TRANSACTION_RUNNER`, …), bound in each module.
 - **Inheritance and polymorphism:** `OrderState` with 5 subclasses, `ReturnState` with 4,
   `DomainEvent` with 6 events, and `DomainError` with its subclasses.
-- **Where to read more:** `docs/DESIGN.md` §4 (table with file paths) and `docs/DECISIONS.md`.
+- **Where to read more:** `docs/DESIGN.md` §5 (table with file paths) and `docs/DECISIONS.md`.
 
 ## 3. At least 2–3 design patterns, implemented, with where and why
 
 **Status: Met (5 patterns).** Each pattern class starts with a `// Pattern: …, see docs/DESIGN.md`
-comment. DESIGN §3 explains where each one is used, why, and what the alternative was.
+comment. DESIGN §4 explains where each one is used, why, and what the alternative was.
 
 - **Strategy:**
   - Credit rules: `credit/domain/credit-rule.ts`, `credit/domain/rules/*.rule.ts`, run by
@@ -83,7 +83,8 @@ comment. DESIGN §3 explains where each one is used, why, and what the alternati
 
 ## 4. UML: use-case, class and sequence diagrams (at minimum)
 
-**Status: Met.** PlantUML sources and generated PNGs are in `docs/uml/`. All diagrams were checked
+**Status: Met.** PlantUML sources and generated PNGs are in `docs/uml/`; every PNG is also shown in
+the section of `docs/DESIGN.md` (the SDD) it belongs to. All diagrams were checked
 against the code and the PNGs regenerated.
 
 - **Use-case:** `use-case.puml`.
@@ -182,7 +183,7 @@ against the code and the PNGs regenerated.
 |-------------|-------|--------|
 | SRS | `docs/SRS.md`: purpose, scope, FR-01…FR-36, NFR-01…NFR-17, UC-01…UC-09 | Met |
 | Stakeholder findings | `docs/SRS.md` §3.2: desk research, review of existing solutions, needs SN-01…SN-08 linked to FRs | Partly met: no interviews were made; validating the needs is the stated next step (§3.2.6) |
-| Design document | `docs/DESIGN.md`, `docs/DECISIONS.md`, `docs/uml/` | Met |
+| Design document | `docs/DESIGN.md`: Software Design Document (SDD) with contents, purpose and scope, definitions, architecture, data model, design patterns, OOP/SOLID and module design, with all 18 UML diagrams embedded; `docs/DECISIONS.md`; `docs/uml/` | Met |
 | Source code | `apps/api`, `apps/web`; `npm run lint` and `npm run format:check` are clean | Met |
 | Test report | `docs/TEST_REPORT.md` (generated) | Met |
 | README and user guide | `README.md`: installation, configuration, running, demo users, guide screen by screen | Partly met: screenshots are `[SCREENSHOT: …]` placeholders |
