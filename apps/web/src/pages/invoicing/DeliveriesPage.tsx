@@ -37,7 +37,9 @@ export function DeliveriesPage() {
       <div>
         <h2 className="mb-3 text-xl font-semibold">Invoices</h2>
         {invoices.isError && <p className="text-red-600">{invoices.error.message}</p>}
-        {invoices.data && <InvoiceTable invoices={invoices.data} showWorkshop />}
+        {invoices.data && (
+          <InvoiceTable invoices={invoices.data} showWorkshop detailPath="/supplier/invoices" />
+        )}
       </div>
     </section>
   );
