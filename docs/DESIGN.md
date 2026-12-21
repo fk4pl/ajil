@@ -139,6 +139,7 @@ Cross-cutting parts (`apps/api/src`):
 | `returns` | `apps/api/src/returns` | Return requests, approval, receipt, return credit |
 | `notifications` | `apps/api/src/notifications` | Event notifications (Observer), daily reminder job, reading notifications |
 | `reports` | `apps/api/src/reports` | Supplier dashboard, credit account overview (read-only) |
+| `users` | `apps/api/src/users` | User management: staff users, new workshops with their credit account and first user (admin only) |
 
 Each module has a `<name>.module.ts`, a controller and a `repositories/` folder with one interface
 and injection token per aggregate.
@@ -622,7 +623,7 @@ small (Interface Segregation). Screen: `pages/users/UsersPage.tsx`.
 
 No new business module; this work checks and hardens what exists.
 
-- **Lint and format:** one ESLint config (`eslint.config.mjs`) and Prettier (`.prettierrc.json`) for
+- **Lint and format:** one ESLint config (`eslint.config.mjs`) and Prettier (`.prettierrc`) for
   both apps.
 - **Security fixes:** too large order totals are refused; login takes the same time for unknown
   emails; the environment is checked at start-up; vulnerable dev dependencies are overridden. The

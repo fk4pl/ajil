@@ -1,14 +1,14 @@
 # Requirements Checklist
 
-This list maps each instructor requirement to where it is met in the repository (branch
-`feature/quality`). Status values:
+This list maps each instructor requirement to where it is met in the repository (`main`
+branch). Status values:
 
 - **Met**: done and checkable in the repository.
 - **Partly met**: done in the repository, but part of it depends on the team.
 - **Open**: still to be done by the team (never filled in with made-up data).
 
-Test numbers are from `docs/TEST_REPORT.md`, generated on 2026-12-19 by `npm run test:report`:
-338 unit, 177 integration and 20 web unit tests, all passing.
+Test numbers are from `docs/TEST_REPORT.md`, generated on 2026-12-21 by `npm run test:report`:
+339 unit, 177 integration and 59 web unit tests, all passing.
 
 ## 1. Complete, working end-to-end system
 
@@ -19,7 +19,7 @@ static prototype.
   `apps/web/src`. There are 7 workshop screens, 9 supplier screens (including a workshop's statement) and an
   admin-only Users screen (`apps/web/src/App.tsx`,
   `apps/web/src/pages/*`).
-- **Backend:** NestJS REST API in `apps/api/src`, with 11 business modules (the 10 of CLAUDE.md plus `users`) wired in
+- **Backend:** NestJS REST API in `apps/api/src`, with 11 business modules (the 10 business areas of the course requirements plus `users`) wired in
   `app.module.ts`.
 - **Database:** PostgreSQL 16 through Prisma.
   - Schema: `apps/api/prisma/schema.prisma`.
@@ -38,8 +38,9 @@ static prototype.
 - **Language:** TypeScript with NestJS (classes, dependency injection, modules).
 - **Layers** (DESIGN §2.1): controller (HTTP only), then service (use case and transaction), then
   domain (business rules, no Prisma or HTTP), then repository (data access).
-- **Modularity:** one NestJS module per business area: `auth`, `catalog`, `orders`, `credit`,
-  `invoicing`, `ledger`, `payments`, `returns`, `notifications`, `reports` (DESIGN §2.2).
+- **Modularity:** one NestJS module per business area, 11 in all: `auth`, `catalog`, `orders`,
+  `credit`, `invoicing`, `ledger`, `payments`, `returns`, `notifications`, `reports` and `users`
+  (DESIGN §2.2).
 - **Encapsulation:**
   - `shared/domain/money.ts`: an immutable value object with a private constructor.
   - `orders/domain/order.ts`, `returns/domain/product-return.ts`: state changes only through
@@ -104,14 +105,15 @@ against the code and the PNGs regenerated.
 
 **Status: Met.**
 
-- **Unit tests:** 338 tests in `apps/api/src/**/*.spec.ts`. Domain classes and services use
+- **Unit tests:** 339 tests in `apps/api/src/**/*.spec.ts`. Domain classes and services use
   in-memory fakes.
 - **Integration tests:** 177 tests in `apps/api/test/*.e2e-spec.ts`, using Supertest against the
   separate `ajil_test` database.
-- **Web unit tests:** 20 tests in `apps/web/src/**/*.test.ts`.
+- **Web unit tests:** 59 tests in `apps/web/src/**/*.test.ts`: money and date formatting, the API
+  client, the sidebar navigation and unread badge, the statement CSV and the printable invoice.
 - **Report:** `docs/TEST_REPORT.md` is generated from real output by `npm run test:report`. Its
-  coverage summary gives 93.3% of statements for the integration run and 73.6% for the unit run.
-- **CLAUDE.md minimum scenarios:** each one has a test. The "Required scenarios" table of
+  coverage summary gives 93.2% of statements for the integration run and 73.7% for the unit run.
+- **Minimum scenarios of the course requirements:** each one has a test. The "Required scenarios" table of
   `TEST_REPORT.md` maps every scenario to its test IDs, with the expected result and the result of
   the run (18 rows, all passed).
   - Approval within the limit, and an explained rejection above it (`orders.e2e-spec.ts`).
@@ -170,7 +172,7 @@ against the code and the PNGs regenerated.
 **Status: Met.**
 
 - Development happened on feature branches merged through pull requests, from PR #1
-  (`feature/setup`) to PR #14 (`docs/screenshots`).
+  (`feature/setup`) to PR #18 (`docs/plain-srs-readme`).
 - Commit messages follow Conventional Commits.
 - Commits are made with each member's own Git identity (`fk4pl`, `Ademozy`, `berathendrxx`,
   `lordkoyun`); `git shortlog -sn` shows each member's share.

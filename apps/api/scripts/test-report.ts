@@ -199,7 +199,7 @@ function findTest(index: IndexedTest[], ref: TestRef): IndexedTest | undefined {
   return index.find((t) => t.file.endsWith(ref.file) && t.title === ref.title);
 }
 
-/** CLAUDE.md's required scenarios with the IDs and results of the tests that cover them. */
+/** The course's required scenarios with the IDs and results of the tests that cover them. */
 function scenarioTable(runs: SuiteRun[]): string[] {
   const index = indexTests(runs);
   const lines = [
@@ -293,8 +293,10 @@ function buildReport(runs: SuiteRun[]): string {
     '  started in memory and called over HTTP with Supertest, against a separate PostgreSQL',
     '  database (`ajil_test`) that is reset (migrations + seed) before the run.',
     '- **Web unit tests** (`apps/web/src/**/*.test.ts`): pure front-end functions (money',
-    "  parsing and formatting, the API client's error handling), run with Node's built-in",
-    '  test runner (DECISIONS D-47). Their coverage counts only the files these tests load.',
+    "  parsing and formatting, date formatting, the API client's error handling, the sidebar",
+    '  navigation and unread badge, the statement CSV file and the printable invoice summary),',
+    "  run with Node's built-in test runner (DECISIONS D-47). Their coverage counts only the",
+    '  files these tests load.',
     '- Every feature is tested with normal and error scenarios (invalid input, missing',
     '  authentication, wrong role, business rule violations). The required scenarios table',
     '  maps the minimum scenarios of the project brief to the test IDs.',

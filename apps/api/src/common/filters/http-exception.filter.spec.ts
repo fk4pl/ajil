@@ -1,6 +1,7 @@
 import { ArgumentsHost, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { ThrottlerException } from '@nestjs/throttler';
 import { DomainError } from '../../shared/domain/domain-error';
-import { HttpExceptionFilter } from './http-exception.filter';
+import { HttpExceptionFilter, TOO_MANY_REQUESTS_MESSAGE } from './http-exception.filter';
 
 /** A fake Express response that remembers the status and body it was given. */
 function fakeHost() {
@@ -55,6 +56,16 @@ describe('HttpExceptionFilter', () => {
     const { host, sent } = fakeHost();
     filter.catch(new NotFoundException('Order not found.'), host);
     expect(sent.body).toEqual({ error: { code: 'NOT_FOUND', message: 'Order not found.' } });
+  });
+
+  it('answers a rate-limit error with a plain message, without the internal class name', () => {
+    const { host, sent } = fakeHost();
+    filter.catch(new ThrottlerException(), host);
+    expect(sent).toEqual({
+      status: 429,
+      body: { error: { code: 'TOO_MANY_REQUESTS', message: TOO_MANY_REQUESTS_MESSAGE } },
+    });
+    expect(JSON.stringify(sent.body)).not.toMatch(/Throttler/);
   });
 
   it('hides the details of an unexpected error behind a generic 500', () => {
