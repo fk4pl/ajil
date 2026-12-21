@@ -1,10 +1,9 @@
 # Team Contributions
 
 The project topic, the architecture, the technology choices and the important design decisions
-were made together by the whole team. We usually worked side by side; each commit is made with the
-Git identity of the member whose work it is, so `git log --author` and `git shortlog -sn` show
-each member's share. Every feature was developed on its own branch and merged through a pull
-request (PR).
+were made together by the whole team. Each commit is made with the Git identity of the member whose
+work it is, so `git log --author` and `git shortlog -sn` show each member's share. Every feature
+was developed on its own branch and merged through a pull request (PR).
 
 ## Members
 
