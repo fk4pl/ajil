@@ -146,7 +146,7 @@ stored.
 **Details** opens one invoice: number, issue and due date, workshop, the invoiced parts, and the
 total, paid, return credit and open amount. **Print** prints it without the menu and buttons.
 
-![My invoices with an overdue and a partially paid invoice](docs/images/05-my-invoices.png)
+![My invoices with an open and an overdue invoice](docs/images/05-my-invoices.png)
 
 **Account statement.** The ledger of the workshop: date, description, debit (invoices), credit
 (payments and return credits) and the running balance after each line. The last balance is what
