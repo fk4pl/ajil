@@ -133,18 +133,18 @@ Cross-cutting parts (`apps/api/src`):
 
 ### 2.2 Modules
 
-| Module | Folder | Phase | Responsibility |
-|--------|--------|-------|----------------|
-| `auth` | `apps/api/src/auth` | 0 | Login, logout, current user, password hashing |
-| `catalog` | `apps/api/src/catalog` | 1 | Products, search, product management |
-| `orders` | `apps/api/src/orders` | 1 | Cart → order, order states, approval and rejection |
-| `credit` | `apps/api/src/credit` | 1, 5 | Credit rules, credit accounts, policy versions, limit history |
-| `invoicing` | `apps/api/src/invoicing` | 2 | Deliveries, automatic invoices, invoice status |
-| `ledger` | `apps/api/src/ledger` | 2 | Ledger entries, `LedgerEntryFactory`, statement, balance |
-| `payments` | `apps/api/src/payments` | 3 | Payment recording, FIFO allocation, advances |
-| `returns` | `apps/api/src/returns` | 4 | Return requests, approval, receipt, return credit |
-| `notifications` | `apps/api/src/notifications` | 2, 5 | Event notifications (Observer), daily reminder job, reading notifications |
-| `reports` | `apps/api/src/reports` | 5 | Supplier dashboard, credit account overview (read-only) |
+| Module | Folder | Responsibility |
+|--------|--------|----------------|
+| `auth` | `apps/api/src/auth` | Login, logout, current user, password hashing |
+| `catalog` | `apps/api/src/catalog` | Products, search, product management |
+| `orders` | `apps/api/src/orders` | Cart → order, order states, approval and rejection |
+| `credit` | `apps/api/src/credit` | Credit rules, credit accounts, policy versions, limit history |
+| `invoicing` | `apps/api/src/invoicing` | Deliveries, automatic invoices, invoice status |
+| `ledger` | `apps/api/src/ledger` | Ledger entries, `LedgerEntryFactory`, statement, balance |
+| `payments` | `apps/api/src/payments` | Payment recording, FIFO allocation, advances |
+| `returns` | `apps/api/src/returns` | Return requests, approval, receipt, return credit |
+| `notifications` | `apps/api/src/notifications` | Event notifications (Observer), daily reminder job, reading notifications |
+| `reports` | `apps/api/src/reports` | Supplier dashboard, credit account overview (read-only) |
 
 Each module has a `<name>.module.ts`, a controller, and a `repositories/` folder with its
 repository interfaces and injection tokens (one interface per aggregate, each with its injection token).
@@ -810,7 +810,7 @@ the same 409 by the repository. Writing users goes through its own `UserAdminRep
 
 ### 6.8 Quality and security
 
-No new business module; this phase checks and hardens what exists.
+No new business module; this work checks and hardens what exists.
 
 - **Lint and format:** one root ESLint flat config (`eslint.config.mjs`) and Prettier
   (`.prettierrc.json`) for both apps; `npm run lint` and `npm run format:check` pass (D-49).
